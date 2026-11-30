@@ -7,15 +7,19 @@ import { GameUI } from './ui.js';
 const canvas = document.getElementById('game-canvas');
 
 let ui = null;
+let renderer = null;
+
 const engine = new GameEngine({
+  onMapChange: () => renderer?.rebuildStaticMap(),
   onHudChange: (hud) => ui?.updateHud(hud),
   onWaveState: (ws) => ui?.updateWaveState(ws),
-  onFateRoll: (wave, roll, fate) => ui?.showFateRoll(wave, roll, fate),
+  onFateRoll: (wave, roll, fate, isReroll) => ui?.showFateRoll(wave, roll, fate, isReroll),
+  onMerchantOpen: (choices, rerollCost) => ui?.showMerchant(choices, rerollCost),
   onGameOver: (won, stats) => ui?.showEndModal(won, stats),
   onToast: (msg) => ui?.showToast(msg),
 });
 
-const renderer = new GameRenderer(canvas, engine);
+renderer = new GameRenderer(canvas, engine);
 ui = new GameUI(engine, renderer);
 
 function toWorldCoords(clientX, clientY) {
@@ -40,13 +44,18 @@ canvas.addEventListener('pointerdown', (e) => {
   const pt = toWorldCoords(e.clientX, e.clientY);
   renderer.hoverWorld = pt;
 
+  if (engine.rallyingTowerId) {
+    engine.setRallyPoint(engine.rallyingTowerId, pt.x, pt.y);
+    ui.els.rallyBanner.hidden = true;
+    return;
+  }
+
   if (engine.armedCardId) {
     engine.castJokerAt(pt.x, pt.y);
     ui._refreshJokerBar();
     return;
   }
 
-  // Hit-test tower pads
   let hitPad = null;
   let bestDist = 34;
   for (const pad of engine.pads) {

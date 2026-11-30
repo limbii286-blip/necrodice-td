@@ -1,4 +1,4 @@
-import { WORLD, TOWERS, ENEMIES, JOKER_CARDS } from './data.js';
+import { WORLD, RUNES, TOWERS, ENEMIES, JOKER_CARDS, getTowerStats } from './data.js';
 
 export class GameRenderer {
   constructor(canvas, engine) {
@@ -7,9 +7,14 @@ export class GameRenderer {
     this.engine = engine;
     this.portraits = {};
     this.hoverWorld = null;
+    this.previewTowerId = null;
     this.time = 0;
 
     this._preloadPortraits();
+    this.staticMap = this._buildStaticMap();
+  }
+
+  rebuildStaticMap() {
     this.staticMap = this._buildStaticMap();
   }
 
@@ -32,22 +37,29 @@ export class GameRenderer {
     off.height = WORLD.height;
     const c = off.getContext('2d');
     const map = this.engine.map;
+    const th = map.theme;
 
-    // 1. Deep gothic forest-valley ground
-    const bg = c.createRadialGradient(WORLD.width * 0.5, WORLD.height * 0.45, 90, WORLD.width * 0.5, WORLD.height * 0.5, 820);
-    bg.addColorStop(0, '#231c18');
-    bg.addColorStop(0.55, '#17120f');
-    bg.addColorStop(1, '#0c0908');
+    // 1. Biome ground
+    const bg = c.createRadialGradient(
+      WORLD.width * 0.5,
+      WORLD.height * 0.45,
+      90,
+      WORLD.width * 0.5,
+      WORLD.height * 0.5,
+      820
+    );
+    bg.addColorStop(0, th.ground0);
+    bg.addColorStop(0.55, th.ground1);
+    bg.addColorStop(1, th.ground2);
     c.fillStyle = bg;
     c.fillRect(0, 0, WORLD.width, WORLD.height);
 
-    // Subtle mossy & stony ground patches
     for (let i = 0; i < 65; i++) {
       const rx = ((i * 197) % 1240) + 20;
       const ry = ((i * 313) % 680) + 20;
       const rr = 26 + (i % 5) * 16;
       const g = c.createRadialGradient(rx, ry, 2, rx, ry, rr);
-      g.addColorStop(0, i % 2 === 0 ? 'rgba(42, 54, 38, 0.20)' : 'rgba(54, 34, 24, 0.18)');
+      g.addColorStop(0, i % 2 === 0 ? th.patchA : th.patchB);
       g.addColorStop(1, 'rgba(0, 0, 0, 0)');
       c.fillStyle = g;
       c.beginPath();
@@ -55,7 +67,7 @@ export class GameRenderer {
       c.fill();
     }
 
-    // 2. Winding cobblestone road (shadow -> curb -> stone bed -> mortar lines)
+    // 2. Winding cobblestone road
     const drawPathStroke = (width, color) => {
       c.save();
       c.lineCap = 'round';
@@ -72,17 +84,16 @@ export class GameRenderer {
     };
 
     drawPathStroke(WORLD.roadWidth + 18, 'rgba(5, 3, 4, 0.72)');
-    drawPathStroke(WORLD.roadWidth + 8, '#3f3227');
-    drawPathStroke(WORLD.roadWidth, '#2b231e');
-    drawPathStroke(WORLD.roadWidth - 12, '#342a24');
+    drawPathStroke(WORLD.roadWidth + 8, th.roadCurb);
+    drawPathStroke(WORLD.roadWidth, th.roadBed);
+    drawPathStroke(WORLD.roadWidth - 12, th.roadInner);
 
-    // Subtle dashed center rune seam
     c.save();
     c.lineCap = 'round';
     c.lineJoin = 'round';
     c.lineWidth = 2;
     c.setLineDash([10, 18]);
-    c.strokeStyle = 'rgba(185, 138, 68, 0.16)';
+    c.strokeStyle = th.seam;
     c.beginPath();
     map.waypoints.forEach((pt, idx) => {
       if (idx === 0) c.moveTo(pt.x, pt.y);
@@ -91,11 +102,11 @@ export class GameRenderer {
     c.stroke();
     c.restore();
 
-    // 3. Entrance Portal (left)
+    // 3. Entrance Portal
     const p = map.portal;
     const pg = c.createRadialGradient(p.x, p.y, 4, p.x, p.y, 46);
-    pg.addColorStop(0, 'rgba(196, 36, 52, 0.85)');
-    pg.addColorStop(0.55, 'rgba(109, 16, 24, 0.45)');
+    pg.addColorStop(0, th.portalGlow);
+    pg.addColorStop(0.55, 'rgba(20, 10, 14, 0.35)');
     pg.addColorStop(1, 'rgba(0, 0, 0, 0)');
     c.fillStyle = pg;
     c.beginPath();
@@ -108,7 +119,7 @@ export class GameRenderer {
     c.arc(p.x, p.y, 26, -Math.PI * 0.55, Math.PI * 0.55);
     c.stroke();
 
-    // 4. Gothic Sanctuary Gate (right)
+    // 4. Gothic Sanctuary Gate
     const s = map.sanctuary;
     const sg = c.createRadialGradient(s.x, s.y, 6, s.x, s.y, 58);
     sg.addColorStop(0, 'rgba(244, 211, 130, 0.42)');
@@ -129,7 +140,7 @@ export class GameRenderer {
     c.textBaseline = 'middle';
     c.fillText('⚜', s.x, s.y);
 
-    // 5. Gothic deadwood trees & stone pillars
+    // 5. Biome foliage & stone pillars
     for (const tr of map.trees) {
       c.fillStyle = 'rgba(0, 0, 0, 0.48)';
       c.beginPath();
@@ -137,14 +148,14 @@ export class GameRenderer {
       c.fill();
 
       const tg = c.createRadialGradient(tr.x - 6, tr.y - 6, 4, tr.x, tr.y, tr.r);
-      tg.addColorStop(0, '#2a3626');
-      tg.addColorStop(0.7, '#182016');
-      tg.addColorStop(1, '#0d120c');
+      tg.addColorStop(0, th.tree0);
+      tg.addColorStop(0.7, th.tree1);
+      tg.addColorStop(1, th.tree2);
       c.fillStyle = tg;
       c.beginPath();
       c.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
       c.fill();
-      c.strokeStyle = 'rgba(94, 68, 33, 0.35)';
+      c.strokeStyle = 'rgba(185, 138, 68, 0.28)';
       c.lineWidth = 1.2;
       c.stroke();
     }
@@ -166,6 +177,7 @@ export class GameRenderer {
     this.time += dt;
     const ctx = this.ctx;
     const eng = this.engine;
+    const th = eng.map.theme;
 
     ctx.save();
     ctx.clearRect(0, 0, WORLD.width, WORLD.height);
@@ -178,8 +190,8 @@ export class GameRenderer {
     for (const b of eng.map.braziers) {
       const flicker = 0.85 + Math.sin(this.time * 9 + b.x) * 0.15;
       const g = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, 38 * flicker);
-      g.addColorStop(0, 'rgba(255, 168, 72, 0.55)');
-      g.addColorStop(0.5, 'rgba(214, 72, 34, 0.22)');
+      g.addColorStop(0, th.brazierGlow);
+      g.addColorStop(0.5, 'rgba(214, 72, 34, 0.16)');
       g.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -194,22 +206,36 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#ffbd59';
+      ctx.fillStyle = th.brazierCore;
       ctx.beginPath();
       ctx.arc(b.x, b.y, 3.3 * flicker, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3. Oracle aura rings & selected tower range
+    // 3. Lingering Poison Clouds
+    for (const cl of eng.clouds) {
+      const alpha = Math.min(0.42, (cl.life / cl.maxLife) * 0.45);
+      ctx.save();
+      ctx.fillStyle = `rgba(77, 227, 112, ${alpha})`;
+      ctx.strokeStyle = `rgba(110, 245, 140, ${alpha * 1.4})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Oracle aura rings & selected tower range / build ghost preview
     for (const t of eng.towers) {
       if (t.typeId === 'oracle') {
-        const stats = t.def.tiers[t.tier];
+        const stats = getTowerStats(t);
         ctx.save();
         ctx.strokeStyle = 'rgba(242, 184, 87, 0.22)';
         ctx.fillStyle = 'rgba(242, 184, 87, 0.045)';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(t.x, t.y, stats.auraRange, 0, Math.PI * 2);
+        ctx.arc(t.x, t.y, stats.auraRange || 165, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -219,7 +245,7 @@ export class GameRenderer {
     if (eng.selectedPadId !== null) {
       const pad = eng.pads.find((p) => p.id === eng.selectedPadId);
       if (pad && pad.tower) {
-        const rng = pad.tower.def.tiers[pad.tower.tier].range;
+        const rng = eng.getEffectiveTowerRange(pad.tower);
         ctx.save();
         ctx.strokeStyle = 'rgba(232, 195, 116, 0.65)';
         ctx.fillStyle = 'rgba(232, 195, 116, 0.09)';
@@ -230,10 +256,42 @@ export class GameRenderer {
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      } else if (pad && !pad.tower && this.previewTowerId && TOWERS[this.previewTowerId]) {
+        const def = TOWERS[this.previewTowerId];
+        const rune = pad.rune ? RUNES[pad.rune] : null;
+        const rng = Math.round(def.tiers[0].range * (rune?.rangeMult || 1));
+        ctx.save();
+        ctx.strokeStyle = 'rgba(110, 200, 245, 0.72)';
+        ctx.fillStyle = 'rgba(110, 200, 245, 0.10)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(pad.x, pad.y, rng, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
-    // 4. Tower pads
+    // Rally range ring when rallying
+    if (eng.rallyingTowerId !== null) {
+      const rt = eng.towers.find((tw) => tw.id === eng.rallyingTowerId);
+      if (rt) {
+        const rng = eng.getEffectiveTowerRange(rt);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(109, 245, 200, 0.75)';
+        ctx.fillStyle = 'rgba(109, 245, 200, 0.08)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(rt.x, rt.y, rng, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 5. Tower pads (with Runic Pad accents)
     for (const pad of eng.pads) {
       const isSelected = eng.selectedPadId === pad.id;
       const isHovered =
@@ -241,18 +299,39 @@ export class GameRenderer {
       this._drawPad(ctx, pad, isSelected, isHovered);
     }
 
-    // 5. Built towers
+    // 6. Built towers & Rally Flags
     for (const t of eng.towers) {
       this._drawTower(ctx, t);
+      if (t.rallyPoint && (eng.selectedPadId === t.padId || eng.rallyingTowerId === t.id)) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(109, 245, 200, 0.55)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(t.x, t.y);
+        ctx.lineTo(t.rallyPoint.x, t.rallyPoint.y);
+        ctx.stroke();
+        ctx.fillStyle = '#6df5c8';
+        ctx.font = 'bold 16px Cinzel, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('⚑', t.rallyPoint.x, t.rallyPoint.y - 10);
+        ctx.restore();
+      }
     }
 
-    // 6. Enemies
+    // 7. Skeleton Guards
+    for (const g of eng.guards) {
+      if (g.hp <= 0) continue;
+      this._drawGuard(ctx, g);
+    }
+
+    // 8. Enemies
     const sortedEnemies = [...eng.enemies].sort((a, b) => a.y - b.y);
     for (const e of sortedEnemies) {
       this._drawEnemy(ctx, e);
     }
 
-    // 7. Beams & Projectiles
+    // 9. Beams & Projectiles
     for (const b of eng.beams) {
       ctx.save();
       ctx.globalAlpha = b.life / b.maxLife;
@@ -269,9 +348,10 @@ export class GameRenderer {
     }
 
     for (const p of eng.projectiles) {
+      const col = p.tierStats?.color || p.tower.def.color;
       ctx.save();
-      ctx.fillStyle = p.tower.def.color;
-      ctx.shadowColor = p.tower.def.color;
+      ctx.fillStyle = col;
+      ctx.shadowColor = col;
       ctx.shadowBlur = 8;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.tower.typeId === 'frost' ? 6 : 4.5, 0, Math.PI * 2);
@@ -283,7 +363,7 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 8. Rings, Particles & Floating Text
+    // 10. Rings, Particles & Floating Text
     for (const r of eng.rings) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, (r.life / r.maxLife) * 0.75);
@@ -317,7 +397,7 @@ export class GameRenderer {
     }
     ctx.restore();
 
-    // 9. Armed Joker Spell Reticle
+    // 11. Armed Joker Spell Reticle or Rally Reticle
     if (eng.armedCardId && this.hoverWorld) {
       const card = JOKER_CARDS.find((c) => c.id === eng.armedCardId);
       if (card) {
@@ -332,20 +412,39 @@ export class GameRenderer {
         ctx.stroke();
         ctx.restore();
       }
+    } else if (eng.rallyingTowerId && this.hoverWorld) {
+      ctx.save();
+      ctx.fillStyle = '#6df5c8';
+      ctx.font = 'bold 20px Cinzel, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚑', this.hoverWorld.x, this.hoverWorld.y - 6);
+      ctx.restore();
     }
 
     ctx.restore();
   }
 
   _drawPad(ctx, pad, isSelected, isHovered) {
+    const rune = pad.rune ? RUNES[pad.rune] : null;
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
     ctx.ellipse(pad.x, pad.y + 4, 27, 21, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    if (rune) {
+      ctx.strokeStyle = rune.color;
+      ctx.globalAlpha = pad.tower ? 0.5 : 0.72;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pad.x, pad.y, 28, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     ctx.fillStyle = pad.tower ? '#1b1410' : isHovered ? '#2f231a' : '#221a14';
-    ctx.strokeStyle = isSelected ? '#fae2a8' : isHovered ? '#e8c374' : '#7b5b2e';
+    ctx.strokeStyle = isSelected ? '#fae2a8' : isHovered ? '#e8c374' : rune ? rune.color : '#7b5b2e';
     ctx.lineWidth = isSelected ? 2.6 : 1.6;
     ctx.beginPath();
     ctx.arc(pad.x, pad.y, 24, 0, Math.PI * 2);
@@ -353,14 +452,22 @@ export class GameRenderer {
     ctx.stroke();
 
     if (!pad.tower) {
-      ctx.strokeStyle = 'rgba(232, 195, 116, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(pad.x - 7, pad.y);
-      ctx.lineTo(pad.x + 7, pad.y);
-      ctx.moveTo(pad.x, pad.y - 7);
-      ctx.lineTo(pad.x, pad.y + 7);
-      ctx.stroke();
+      if (rune) {
+        ctx.fillStyle = rune.color;
+        ctx.font = 'bold 14px Cinzel, Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(rune.icon, pad.x, pad.y);
+      } else {
+        ctx.strokeStyle = 'rgba(232, 195, 116, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(pad.x - 7, pad.y);
+        ctx.lineTo(pad.x + 7, pad.y);
+        ctx.moveTo(pad.x, pad.y - 7);
+        ctx.lineTo(pad.x, pad.y + 7);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -368,8 +475,9 @@ export class GameRenderer {
   _drawTower(ctx, t) {
     ctx.save();
     const yOff = -t.recoil * 3;
+    const stats = getTowerStats(t);
+    const branchColor = t.tier === 2 && stats.color ? stats.color : null;
 
-    // Haste aura
     if (t.hasteTimer > 0) {
       ctx.strokeStyle = 'rgba(250, 226, 168, 0.75)';
       ctx.lineWidth = 2;
@@ -378,7 +486,16 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // Portrait medallion
+    if (branchColor) {
+      ctx.strokeStyle = branchColor;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y + yOff, 25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     const r = 21;
     const img = this.portraits[t.def.portrait];
     ctx.save();
@@ -393,18 +510,33 @@ export class GameRenderer {
     }
     ctx.restore();
 
-    // Brass bezel
-    ctx.strokeStyle = t.tier === 2 ? '#fae2a8' : t.tier === 1 ? '#e8c374' : '#b98a44';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = branchColor || (t.tier === 1 ? '#e8c374' : '#b98a44');
+    ctx.lineWidth = t.tier === 2 ? 3 : 2.5;
     ctx.beginPath();
     ctx.arc(t.x, t.y + yOff, r, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Tier pips (I, II, III)
+    // Tier-3 branch emblem badge
+    if (t.tier === 2 && stats.badge) {
+      ctx.fillStyle = '#0c0907';
+      ctx.strokeStyle = branchColor || '#fae2a8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(t.x + 15, t.y - 15 + yOff, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fae2a8';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(stats.badge, t.x + 15, t.y - 14.5 + yOff);
+    }
+
+    // Tier pips
     for (let i = 0; i <= t.tier; i++) {
       const px = t.x - t.tier * 4 + i * 8;
       const py = t.y + 24;
-      ctx.fillStyle = '#fae2a8';
+      ctx.fillStyle = branchColor || '#fae2a8';
       ctx.strokeStyle = '#0c0907';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -416,17 +548,44 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _drawGuard(ctx, g) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y + 8, 9, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1b2622';
+    ctx.strokeStyle = '#6df5c8';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e8dcc4';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🛡', g.x, g.y + 0.5);
+
+    const ratio = Math.max(0, g.hp / g.maxHp);
+    ctx.fillStyle = 'rgba(0,0,0,0.8)';
+    ctx.fillRect(g.x - 10, g.y - 14, 20, 3);
+    ctx.fillStyle = '#6df5c8';
+    ctx.fillRect(g.x - 10, g.y - 14, 20 * ratio, 3);
+    ctx.restore();
+  }
+
   _drawEnemy(ctx, e) {
     ctx.save();
     const r = e.def.radius;
 
-    // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
     ctx.ellipse(e.x, e.y + r * 0.72, r * 0.85, r * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Body or Boss Portrait Medallion
     if (e.def.boss && e.def.portrait) {
       const img = this.portraits[e.def.portrait];
       ctx.save();
@@ -447,8 +606,8 @@ export class GameRenderer {
       ctx.stroke();
     } else {
       ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.def.color;
-      ctx.strokeStyle = '#0c0907';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = e.def.armor >= 0.30 ? '#a8b5cc' : '#0c0907';
+      ctx.lineWidth = e.def.armor >= 0.30 ? 2.4 : 1.8;
       ctx.beginPath();
       ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -479,6 +638,18 @@ export class GameRenderer {
       ctx.fillStyle = '#c58af9';
       ctx.beginPath();
       ctx.arc(e.x - r * 0.65, e.y - r * 0.65, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (e.soulMarkTimer > 0) {
+      ctx.fillStyle = '#4de3b0';
+      ctx.beginPath();
+      ctx.arc(e.x, e.y + r * 0.68, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (e.bleedTimer > 0) {
+      ctx.fillStyle = '#ff4757';
+      ctx.beginPath();
+      ctx.arc(e.x + r * 0.75, e.y, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
 

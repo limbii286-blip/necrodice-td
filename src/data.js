@@ -4,64 +4,273 @@ export const WORLD = {
   roadWidth: 54,
 };
 
-export const MAP_CRIMSON_VALE = {
-  id: 'crimson_vale',
-  name: 'Kızıl Vadi',
-  portal: { x: 26, y: 195 },
-  sanctuary: { x: 1225, y: 550 },
-  waypoints: [
-    { x: -30, y: 195 },
-    { x: 230, y: 195 },
-    { x: 290, y: 260 },
-    { x: 290, y: 495 },
-    { x: 360, y: 560 },
-    { x: 600, y: 560 },
-    { x: 665, y: 495 },
-    { x: 665, y: 210 },
-    { x: 735, y: 145 },
-    { x: 985, y: 145 },
-    { x: 1045, y: 215 },
-    { x: 1045, y: 490 },
-    { x: 1120, y: 550 },
-    { x: 1270, y: 550 },
-  ],
-  pads: [
-    { id: 0, x: 180, y: 300 },
-    { id: 1, x: 410, y: 225 },
-    { id: 2, x: 410, y: 445 },
-    { id: 3, x: 540, y: 445 },
-    { id: 4, x: 540, y: 285 },
-    { id: 5, x: 795, y: 260 },
-    { id: 6, x: 795, y: 420 },
-    { id: 7, x: 925, y: 260 },
-    { id: 8, x: 925, y: 445 },
-    { id: 9, x: 1155, y: 315 },
-    { id: 10, x: 1155, y: 440 },
-  ],
-  braziers: [
-    { x: 115, y: 140 },
-    { x: 345, y: 365 },
-    { x: 610, y: 145 },
-    { x: 725, y: 340 },
-    { x: 990, y: 345 },
-    { x: 1185, y: 495 },
-  ],
-  trees: [
-    { x: 85, y: 420, r: 34 },
-    { x: 140, y: 560, r: 42 },
-    { x: 245, y: 655, r: 30 },
-    { x: 475, y: 110, r: 38 },
-    { x: 530, y: 655, r: 32 },
-    { x: 855, y: 645, r: 38 },
-    { x: 1140, y: 125, r: 40 },
-    { x: 1215, y: 205, r: 30 },
-  ],
-  pillars: [
-    { x: 480, y: 185 },
-    { x: 860, y: 555 },
-    { x: 1105, y: 205 },
-  ],
+export const RUNES = {
+  damage: {
+    id: 'damage',
+    name: 'Kan Rünü',
+    icon: '⚔',
+    short: '+%15 Hasar',
+    color: '#e63946',
+    dmgMult: 1.15,
+  },
+  range: {
+    id: 'range',
+    name: 'Kahin Rünü',
+    icon: '◎',
+    short: '+%15 Menzil',
+    color: '#59b6d8',
+    rangeMult: 1.15,
+  },
+  speed: {
+    id: 'speed',
+    name: 'Fırtına Rünü',
+    icon: '⚡',
+    short: '+%15 Hız',
+    color: '#f2b857',
+    rateMult: 1.15,
+  },
+  mana: {
+    id: 'mana',
+    name: 'Ruh Rünü',
+    icon: '◈',
+    short: 'Leş +3 Mana',
+    color: '#4de3b0',
+    killMana: 3,
+  },
 };
+
+export const MAPS = {
+  crimson_vale: {
+    id: 'crimson_vale',
+    name: 'Kızıl Vadi',
+    subtitle: 'Lanetli Orman Geçidi',
+    portal: { x: 26, y: 195 },
+    sanctuary: { x: 1225, y: 550 },
+    theme: {
+      ground0: '#231c18',
+      ground1: '#17120f',
+      ground2: '#0c0908',
+      patchA: 'rgba(42, 54, 38, 0.20)',
+      patchB: 'rgba(54, 34, 24, 0.18)',
+      roadCurb: '#3f3227',
+      roadBed: '#2b231e',
+      roadInner: '#342a24',
+      seam: 'rgba(185, 138, 68, 0.16)',
+      portalGlow: 'rgba(196, 36, 52, 0.85)',
+      brazierGlow: 'rgba(255, 168, 72, 0.55)',
+      brazierCore: '#ffbd59',
+      tree0: '#2a3626',
+      tree1: '#182016',
+      tree2: '#0d120c',
+    },
+    waypoints: [
+      { x: -30, y: 195 },
+      { x: 230, y: 195 },
+      { x: 290, y: 260 },
+      { x: 290, y: 495 },
+      { x: 360, y: 560 },
+      { x: 600, y: 560 },
+      { x: 665, y: 495 },
+      { x: 665, y: 210 },
+      { x: 735, y: 145 },
+      { x: 985, y: 145 },
+      { x: 1045, y: 215 },
+      { x: 1045, y: 490 },
+      { x: 1120, y: 550 },
+      { x: 1270, y: 550 },
+    ],
+    pads: [
+      { id: 0, x: 180, y: 300 },
+      { id: 1, x: 410, y: 225 },
+      { id: 2, x: 410, y: 445, rune: 'damage' },
+      { id: 3, x: 540, y: 445 },
+      { id: 4, x: 540, y: 285 },
+      { id: 5, x: 795, y: 260, rune: 'range' },
+      { id: 6, x: 795, y: 420 },
+      { id: 7, x: 925, y: 260 },
+      { id: 8, x: 925, y: 445, rune: 'mana' },
+      { id: 9, x: 1155, y: 315 },
+      { id: 10, x: 1155, y: 440 },
+    ],
+    braziers: [
+      { x: 115, y: 140 },
+      { x: 345, y: 365 },
+      { x: 610, y: 145 },
+      { x: 725, y: 340 },
+      { x: 990, y: 345 },
+      { x: 1185, y: 495 },
+    ],
+    trees: [
+      { x: 85, y: 420, r: 34 },
+      { x: 140, y: 560, r: 42 },
+      { x: 245, y: 655, r: 30 },
+      { x: 475, y: 110, r: 38 },
+      { x: 530, y: 655, r: 32 },
+      { x: 855, y: 645, r: 38 },
+      { x: 1140, y: 125, r: 40 },
+      { x: 1215, y: 205, r: 30 },
+    ],
+    pillars: [
+      { x: 480, y: 185 },
+      { x: 860, y: 555 },
+      { x: 1105, y: 205 },
+    ],
+  },
+
+  frost_citadel: {
+    id: 'frost_citadel',
+    name: 'Buzul Kalesi',
+    subtitle: 'Donmuş Kuzey Burçları',
+    portal: { x: 26, y: 520 },
+    sanctuary: { x: 1225, y: 155 },
+    theme: {
+      ground0: '#18222c',
+      ground1: '#101720',
+      ground2: '#080c12',
+      patchA: 'rgba(82, 134, 174, 0.16)',
+      patchB: 'rgba(42, 68, 96, 0.20)',
+      roadCurb: '#3b4f63',
+      roadBed: '#202a36',
+      roadInner: '#293747',
+      seam: 'rgba(130, 205, 245, 0.22)',
+      portalGlow: 'rgba(89, 182, 216, 0.85)',
+      brazierGlow: 'rgba(110, 210, 255, 0.55)',
+      brazierCore: '#9be8ff',
+      tree0: '#274054',
+      tree1: '#162736',
+      tree2: '#0b141d',
+    },
+    waypoints: [
+      { x: -30, y: 520 },
+      { x: 180, y: 520 },
+      { x: 245, y: 455 },
+      { x: 245, y: 220 },
+      { x: 315, y: 160 },
+      { x: 545, y: 160 },
+      { x: 610, y: 225 },
+      { x: 610, y: 495 },
+      { x: 680, y: 555 },
+      { x: 910, y: 555 },
+      { x: 975, y: 490 },
+      { x: 975, y: 210 },
+      { x: 1050, y: 155 },
+      { x: 1270, y: 155 },
+    ],
+    pads: [
+      { id: 0, x: 135, y: 415 },
+      { id: 1, x: 135, y: 290 },
+      { id: 2, x: 365, y: 275, rune: 'range' },
+      { id: 3, x: 365, y: 430 },
+      { id: 4, x: 490, y: 275, rune: 'damage' },
+      { id: 5, x: 490, y: 430 },
+      { id: 6, x: 730, y: 440 },
+      { id: 7, x: 730, y: 270, rune: 'speed' },
+      { id: 8, x: 860, y: 440 },
+      { id: 9, x: 860, y: 270 },
+      { id: 10, x: 1115, y: 270 },
+    ],
+    braziers: [
+      { x: 115, y: 575 },
+      { x: 300, y: 350 },
+      { x: 555, y: 350 },
+      { x: 665, y: 165 },
+      { x: 920, y: 355 },
+      { x: 1185, y: 210 },
+    ],
+    trees: [
+      { x: 105, y: 140, r: 36 },
+      { x: 190, y: 640, r: 34 },
+      { x: 425, y: 635, r: 38 },
+      { x: 795, y: 115, r: 34 },
+      { x: 1115, y: 585, r: 42 },
+      { x: 1205, y: 465, r: 32 },
+    ],
+    pillars: [
+      { x: 428, y: 350 },
+      { x: 795, y: 355 },
+      { x: 1030, y: 420 },
+    ],
+  },
+
+  golden_vault: {
+    id: 'golden_vault',
+    name: 'Altın Mahzen',
+    subtitle: 'Obsidyen Hazine Sarmalı',
+    portal: { x: 26, y: 165 },
+    sanctuary: { x: 365, y: 455 },
+    theme: {
+      ground0: '#241d12',
+      ground1: '#15100a',
+      ground2: '#0a0805',
+      patchA: 'rgba(185, 138, 68, 0.13)',
+      patchB: 'rgba(72, 42, 20, 0.20)',
+      roadCurb: '#6e5226',
+      roadBed: '#251d14',
+      roadInner: '#31261a',
+      seam: 'rgba(250, 226, 168, 0.24)',
+      portalGlow: 'rgba(232, 195, 116, 0.85)',
+      brazierGlow: 'rgba(250, 200, 90, 0.55)',
+      brazierCore: '#fae2a8',
+      tree0: '#3c2e1c',
+      tree1: '#231b11',
+      tree2: '#120d08',
+    },
+    waypoints: [
+      { x: -30, y: 165 },
+      { x: 1010, y: 165 },
+      { x: 1075, y: 225 },
+      { x: 1075, y: 525 },
+      { x: 1010, y: 585 },
+      { x: 250, y: 585 },
+      { x: 185, y: 525 },
+      { x: 185, y: 345 },
+      { x: 250, y: 285 },
+      { x: 780, y: 285 },
+      { x: 845, y: 345 },
+      { x: 845, y: 405 },
+      { x: 780, y: 455 },
+      { x: 385, y: 455 },
+    ],
+    pads: [
+      { id: 0, x: 120, y: 255 },
+      { id: 1, x: 340, y: 225, rune: 'range' },
+      { id: 2, x: 560, y: 225 },
+      { id: 3, x: 780, y: 225, rune: 'damage' },
+      { id: 4, x: 960, y: 270 },
+      { id: 5, x: 960, y: 440, rune: 'speed' },
+      { id: 6, x: 725, y: 370, rune: 'mana' },
+      { id: 7, x: 525, y: 370 },
+      { id: 8, x: 310, y: 370 },
+      { id: 9, x: 515, y: 520 },
+      { id: 10, x: 735, y: 520 },
+      { id: 11, x: 1165, y: 370 },
+    ],
+    braziers: [
+      { x: 135, y: 110 },
+      { x: 660, y: 110 },
+      { x: 1140, y: 180 },
+      { x: 1140, y: 540 },
+      { x: 120, y: 540 },
+      { x: 430, y: 405 },
+    ],
+    trees: [
+      { x: 90, y: 425, r: 34 },
+      { x: 165, y: 650, r: 30 },
+      { x: 940, y: 650, r: 34 },
+      { x: 1190, y: 115, r: 36 },
+      { x: 1195, y: 625, r: 38 },
+    ],
+    pillars: [
+      { x: 445, y: 225 },
+      { x: 625, y: 370 },
+      { x: 960, y: 355 },
+      { x: 625, y: 520 },
+    ],
+  },
+};
+
+export const MAP_ORDER = ['crimson_vale', 'frost_citadel', 'golden_vault'];
+export const MAP_CRIMSON_VALE = MAPS.crimson_vale;
 
 export const TOWERS = {
   executioner: {
@@ -72,42 +281,128 @@ export const TOWERS = {
     portrait: 'assets/portraits/iron_executioner.jpg',
     color: '#c9413b',
     cost: 80,
-    upgrades: [75, 120],
+    upgrades: [75, 135],
     tiers: [
       { damage: 34, range: 175, rate: 0.85, projSpeed: 460 },
       { damage: 58, range: 190, rate: 0.95, projSpeed: 500 },
-      { damage: 95, range: 210, rate: 1.05, projSpeed: 540 },
     ],
+    branches: {
+      a: {
+        key: 'a',
+        name: 'Giyotin Ustası',
+        badge: '⚔',
+        color: '#ff5247',
+        desc: '%40 can altına 2.0× İnfaz hasarı vurur.',
+        damage: 112,
+        range: 220,
+        rate: 0.95,
+        projSpeed: 540,
+        executeThreshold: 0.40,
+        executeMult: 2.0,
+      },
+      b: {
+        key: 'b',
+        name: 'Kan Biçicisi',
+        badge: '🩸',
+        color: '#e03e52',
+        desc: 'Hızlı saldırır, küçük alanda Kanama (26/sn) bırakır.',
+        damage: 64,
+        range: 195,
+        rate: 1.50,
+        projSpeed: 520,
+        splash: 50,
+        bleedDps: 26,
+      },
+    },
   },
   plague: {
     id: 'plague',
     name: 'Veba Doktoru',
     role: 'Alan Zehir',
-    desc: 'Zırhı yok sayan 3.5 sn zehir bulutu bırakır.',
+    desc: 'Zırhı yok sayan 3.5 sn zehir bırakır.',
     portrait: 'assets/portraits/plague_doctor.jpg',
     color: '#5ec962',
     cost: 95,
-    upgrades: [85, 135],
+    upgrades: [85, 145],
     tiers: [
       { damage: 14, range: 165, rate: 0.72, splash: 68, poisonDps: 12, projSpeed: 340 },
       { damage: 22, range: 180, rate: 0.80, splash: 78, poisonDps: 20, projSpeed: 370 },
-      { damage: 34, range: 195, rate: 0.90, splash: 90, poisonDps: 32, projSpeed: 400 },
     ],
+    branches: {
+      a: {
+        key: 'a',
+        name: 'Salgın Lordu',
+        badge: '☣',
+        color: '#4de370',
+        desc: 'Yerde 3.6 sn kalıcı zehir bulutu bırakır (44/sn).',
+        damage: 28,
+        range: 195,
+        rate: 0.85,
+        splash: 98,
+        poisonDps: 44,
+        cloudDur: 3.6,
+        projSpeed: 400,
+      },
+      b: {
+        key: 'b',
+        name: 'Zehir İmbikçisi',
+        badge: '🧪',
+        color: '#9ee856',
+        desc: 'Zehirli düşman ölünce zehir 3 yakına sıçrar.',
+        damage: 44,
+        range: 210,
+        rate: 1.05,
+        splash: 78,
+        poisonDps: 36,
+        contagion: true,
+        projSpeed: 420,
+      },
+    },
   },
   frost: {
     id: 'frost',
     name: 'Buzul Devi',
     role: 'Alan Yavaşlatma',
-    desc: 'Düşmanları 2.6 sn boyunca %38-%55 yavaşlatır.',
+    desc: 'Düşmanları 2.6 sn boyunca %38-%46 yavaşlatır.',
     portrait: 'assets/portraits/frost_giant.jpg',
     color: '#6ec8f5',
     cost: 100,
-    upgrades: [90, 140],
+    upgrades: [90, 150],
     tiers: [
       { damage: 18, range: 160, rate: 0.65, splash: 72, slow: 0.38, projSpeed: 330 },
       { damage: 30, range: 175, rate: 0.72, splash: 84, slow: 0.46, projSpeed: 360 },
-      { damage: 48, range: 190, rate: 0.80, splash: 96, slow: 0.55, projSpeed: 390 },
     ],
+    branches: {
+      a: {
+        key: 'a',
+        name: 'Mutlak Sıfır',
+        badge: '❄',
+        color: '#8ce3ff',
+        desc: '%60 yavaşlatma ve %35 şansla 1.35 sn tam Dondurma!',
+        damage: 42,
+        range: 190,
+        rate: 0.78,
+        splash: 92,
+        slow: 0.60,
+        freezeChance: 0.35,
+        freezeDur: 1.35,
+        projSpeed: 390,
+      },
+      b: {
+        key: 'b',
+        name: 'Çığ Lordu',
+        badge: '🏔',
+        color: '#52b2e8',
+        desc: 'Devasa alan hasarı ve +%25 Buz Kırımı kırılganlığı.',
+        damage: 66,
+        range: 205,
+        rate: 0.82,
+        splash: 118,
+        slow: 0.48,
+        shatterBonus: 0.25,
+        projSpeed: 400,
+      },
+    },
   },
   alchemist: {
     id: 'alchemist',
@@ -117,27 +412,87 @@ export const TOWERS = {
     portrait: 'assets/portraits/shadow_alchemist.jpg',
     color: '#b478eb',
     cost: 110,
-    upgrades: [95, 145],
+    upgrades: [95, 155],
     tiers: [
       { damage: 22, range: 175, rate: 0.90, splash: 62, shred: 0.35, projSpeed: 380 },
       { damage: 36, range: 190, rate: 1.00, splash: 70, shred: 0.50, projSpeed: 410 },
-      { damage: 56, range: 205, rate: 1.12, splash: 80, shred: 0.65, projSpeed: 440 },
     ],
+    branches: {
+      a: {
+        key: 'a',
+        name: 'Hiçlik Asidi',
+        badge: '⚗',
+        color: '#c98aff',
+        desc: 'Zırhı %75 eritir ve hedefler +%15 ekstra hasar alır.',
+        damage: 50,
+        range: 205,
+        rate: 1.08,
+        splash: 86,
+        shred: 0.75,
+        vulnBonus: 0.15,
+        projSpeed: 440,
+      },
+      b: {
+        key: 'b',
+        name: 'Patlayıcı Şişe',
+        badge: '💥',
+        color: '#e072d8',
+        desc: 'Yüksek alan patlaması ve +%20 kritik şansı.',
+        damage: 86,
+        range: 215,
+        rate: 1.15,
+        splash: 92,
+        shred: 0.45,
+        critExtra: 0.20,
+        projSpeed: 460,
+      },
+    },
   },
   necromancer: {
     id: 'necromancer',
     name: 'Nekromanser',
     role: 'Çoklu Hedef & Ruh',
-    desc: 'Aynı anda 2-4 hedefe güdümlü kafatası yollar; +%20 hasar mührü.',
+    desc: 'Aynı anda 2-3 hedefe kafatası yollar; +%20 hasar mührü.',
     portrait: 'assets/portraits/necromancer.jpg',
     color: '#4de3b0',
     cost: 125,
-    upgrades: [110, 165],
+    upgrades: [110, 175],
     tiers: [
       { damage: 20, range: 195, rate: 0.95, multiShot: 2, projSpeed: 380 },
       { damage: 32, range: 215, rate: 1.05, multiShot: 3, projSpeed: 420 },
-      { damage: 48, range: 235, rate: 1.15, multiShot: 4, projSpeed: 460 },
     ],
+    branches: {
+      a: {
+        key: 'a',
+        name: 'Kemik Muhafızı',
+        badge: '🛡',
+        color: '#6df5c8',
+        desc: 'Yolda düşmanları durduran 2 İskelet Muhafız çağırır (Toplanma Noktası).',
+        damage: 34,
+        range: 225,
+        rate: 1.00,
+        multiShot: 2,
+        guardCount: 2,
+        guardHp: 220,
+        guardDmg: 26,
+        guardRespawn: 6.0,
+        projSpeed: 440,
+      },
+      b: {
+        key: 'b',
+        name: 'Ruh Biçici',
+        badge: '💀',
+        color: '#2ad69e',
+        desc: '5 hedefe güdümlü kafatası; Ruh Mührü +%30 hasar & +4 Altın.',
+        damage: 52,
+        range: 245,
+        rate: 1.22,
+        multiShot: 5,
+        soulMarkBonus: 0.30,
+        soulGold: 4,
+        projSpeed: 470,
+      },
+    },
   },
   oracle: {
     id: 'oracle',
@@ -147,21 +502,66 @@ export const TOWERS = {
     portrait: 'assets/portraits/crimson_oracle.jpg',
     color: '#f2b857',
     cost: 130,
-    upgrades: [115, 170],
+    upgrades: [115, 180],
     tiers: [
       { damage: 26, range: 190, rate: 1.00, auraRange: 165, auraRate: 0.18, auraCrit: 0.10 },
       { damage: 42, range: 210, rate: 1.10, auraRange: 185, auraRate: 0.28, auraCrit: 0.15 },
-      { damage: 68, range: 230, rate: 1.20, auraRange: 210, auraRate: 0.38, auraCrit: 0.20 },
     ],
+    branches: {
+      a: {
+        key: 'a',
+        name: 'Güneş Kahini',
+        badge: '☀',
+        color: '#ffe28a',
+        desc: 'Geniş hale: +%48 hız, +%28 kritik ve +%18 hasar verir.',
+        damage: 62,
+        range: 230,
+        rate: 1.15,
+        auraRange: 230,
+        auraRate: 0.48,
+        auraCrit: 0.28,
+        auraDmg: 0.18,
+      },
+      b: {
+        key: 'b',
+        name: 'Kızıl Işın',
+        badge: '⚡',
+        color: '#ff9642',
+        desc: 'Aynı hedefe kilitlendikçe hasarı +%18/vuruş katlanır (maks +%108).',
+        damage: 86,
+        range: 245,
+        rate: 1.35,
+        auraRange: 185,
+        auraRate: 0.28,
+        auraCrit: 0.15,
+        beamRamp: true,
+      },
+    },
   },
 };
 
 export const TOWER_ORDER = ['executioner', 'plague', 'frost', 'alchemist', 'necromancer', 'oracle'];
 
+export function getTowerStats(tower) {
+  if (tower.tier === 2 && tower.branch && tower.def.branches?.[tower.branch]) {
+    return tower.def.branches[tower.branch];
+  }
+  return tower.def.tiers[Math.min(tower.tier, tower.def.tiers.length - 1)];
+}
+
+export function getTowerDisplayName(tower) {
+  if (tower.tier === 2 && tower.branch && tower.def.branches?.[tower.branch]) {
+    return tower.def.branches[tower.branch].name;
+  }
+  return `${tower.def.name} (Sv. ${tower.tier + 1})`;
+}
+
 export const ENEMIES = {
   skeleton: {
     id: 'skeleton',
     name: 'İskelet Akıncı',
+    icon: '💀',
+    traits: ['Sürü'],
     hp: 55,
     speed: 72,
     armor: 0,
@@ -174,6 +574,8 @@ export const ENEMIES = {
   ghoul: {
     id: 'ghoul',
     name: 'Gulyabani',
+    icon: '🧟',
+    traits: ['Orta'],
     hp: 95,
     speed: 56,
     armor: 0.05,
@@ -186,6 +588,8 @@ export const ENEMIES = {
   cultist: {
     id: 'cultist',
     name: 'Kızıl Tarikatçı',
+    icon: '🗡',
+    traits: ['Zırhlı'],
     hp: 130,
     speed: 66,
     armor: 0.12,
@@ -198,6 +602,8 @@ export const ENEMIES = {
   bat_swarm: {
     id: 'bat_swarm',
     name: 'Vampir Sürüsü',
+    icon: '🦇',
+    traits: ['Hızlı', 'Sürü'],
     hp: 46,
     speed: 104,
     armor: 0,
@@ -210,6 +616,8 @@ export const ENEMIES = {
   dark_knight: {
     id: 'dark_knight',
     name: 'Kara Şövalye',
+    icon: '🛡',
+    traits: ['Zırhlı'],
     hp: 260,
     speed: 44,
     armor: 0.45,
@@ -222,6 +630,8 @@ export const ENEMIES = {
   bone_golem: {
     id: 'bone_golem',
     name: 'Kemik Golem',
+    icon: '🗿',
+    traits: ['Tank', 'Zırhlı'],
     hp: 460,
     speed: 36,
     armor: 0.30,
@@ -234,6 +644,8 @@ export const ENEMIES = {
   boss_werewolf: {
     id: 'boss_werewolf',
     name: 'Kurt Adam',
+    icon: '🐺',
+    traits: ['Boss', 'Öfke'],
     boss: true,
     portrait: 'assets/portraits/werewolf.jpg',
     desc: 'Periyodik öfke nöbetiyle hızlanır.',
@@ -249,6 +661,8 @@ export const ENEMIES = {
   boss_vampire: {
     id: 'boss_vampire',
     name: 'Vampir Lordu',
+    icon: '🧛',
+    traits: ['Boss', 'Yenilenme'],
     boss: true,
     portrait: 'assets/portraits/vampire.jpg',
     desc: 'Zehirli değilse saniyede 22 can yeniler.',
@@ -264,6 +678,8 @@ export const ENEMIES = {
   boss_cursed_king: {
     id: 'boss_cursed_king',
     name: 'Lanetli Kral',
+    icon: '👑',
+    traits: ['Boss', 'Çağırıcı'],
     boss: true,
     portrait: 'assets/portraits/cursed_king.jpg',
     desc: 'Her 7 saniyede 3 İskelet Akıncı çağırır.',
@@ -295,6 +711,28 @@ export const WAVES = [
   [{ type: 'bone_golem', count: 10, interval: 1.0 }, { type: 'dark_knight', count: 12, interval: 0.75 }, { type: 'cultist', count: 12, interval: 0.6 }],
   [{ type: 'dark_knight', count: 10, interval: 0.8 }, { type: 'boss_cursed_king', count: 1, interval: 2.5 }, { type: 'bone_golem', count: 6, interval: 1.2 }],
 ];
+
+export function getWaveGroups(waveNum) {
+  if (waveNum >= 1 && waveNum <= WAVES.length) {
+    return WAVES[waveNum - 1];
+  }
+  const extra = waveNum - WAVES.length;
+  const groups = [];
+  if (waveNum % 5 === 0) {
+    const bossPool = ['boss_werewolf', 'boss_vampire', 'boss_cursed_king'];
+    const bossType = bossPool[Math.floor(extra / 5) % bossPool.length];
+    groups.push({ type: 'dark_knight', count: 10 + extra, interval: 0.65 });
+    groups.push({ type: bossType, count: 1 + Math.floor(extra / 10), interval: 2.2 });
+    groups.push({ type: 'bone_golem', count: 5 + Math.floor(extra * 0.6), interval: 1.05 });
+  } else if (waveNum % 3 === 1) {
+    groups.push({ type: 'bat_swarm', count: 20 + extra * 2, interval: 0.32 });
+    groups.push({ type: 'cultist', count: 12 + extra, interval: 0.55 });
+  } else {
+    groups.push({ type: 'bone_golem', count: 8 + Math.floor(extra * 0.7), interval: 0.95 });
+    groups.push({ type: 'dark_knight', count: 10 + extra, interval: 0.72 });
+  }
+  return groups;
+}
 
 export const JOKER_CARDS = [
   {
@@ -340,6 +778,118 @@ export const JOKER_CARDS = [
 ];
 
 export const D20_FATE_WAVES = new Set([3, 6, 9, 12, 15]);
+export const MERCHANT_WAVES = new Set([3, 6, 9, 12]);
+
+export function isFateWave(waveNum) {
+  return waveNum > 0 && waveNum % 3 === 0;
+}
+
+export function isMerchantWave(waveNum) {
+  return MERCHANT_WAVES.has(waveNum) || (waveNum >= 16 && waveNum % 4 === 0);
+}
+
+export const RELICS = [
+  {
+    id: 'blood_chalice',
+    name: 'Kan Kadehi',
+    icon: '🍷',
+    desc: 'Tüm kuleler +%12 hasar ve +%8 kritik şansı kazanır.',
+  },
+  {
+    id: 'frost_heart',
+    name: 'Buzul Kalbi',
+    icon: '❄',
+    desc: 'Buz Kırımı kombo hasarı +%20 artar ve yavaşlatma +%10 güçlenir.',
+  },
+  {
+    id: 'plague_censer',
+    name: 'Veba Buhurdanı',
+    icon: '☣',
+    desc: 'Zehir hasarı +%35 artar; Veba Patlaması yarıçapı +35px büyür.',
+  },
+  {
+    id: 'golden_scale',
+    name: 'Altın Terazi',
+    icon: '⚖',
+    desc: 'Her dalga sonunda birikmiş altının %10’u faiz olarak eklenir (maks +60).',
+  },
+  {
+    id: 'soul_lantern',
+    name: 'Ruh Feneri',
+    icon: '🏮',
+    desc: 'Joker büyü bedelleri %20 düşer ve mana yenilenmesi +%40 artar.',
+  },
+  {
+    id: 'obsidian_anvil',
+    name: 'Obsidyen Örs',
+    icon: '⚒',
+    desc: 'Tüm kule inşa ve yükseltme bedelleri %12 ucuzlar.',
+  },
+  {
+    id: 'executioner_oath',
+    name: 'Cellat Yemini',
+    icon: '⚔',
+    desc: 'Tüm kuleler +%15 saldırı hızı kazanır.',
+  },
+  {
+    id: 'necrotic_banner',
+    name: 'Ölümsüz Sancak',
+    icon: '🏴',
+    desc: 'İskelet Muhafızların canı ve hasarı +%40 artar.',
+  },
+  {
+    id: 'alchemical_fire',
+    name: 'Simyacı Ateşi',
+    icon: '🔥',
+    desc: 'Tüm alan etkili vuruşlar hedeflerin zırhını ek %15 eritir.',
+  },
+  {
+    id: 'sanctuary_ward',
+    name: 'Sığınak Mührü',
+    icon: '🛡',
+    desc: 'Anında +5 Sığınak Canı ve +100 Altın kazandırır.',
+  },
+  {
+    id: 'fate_cheater',
+    name: 'Hileli Zar',
+    icon: '🎲',
+    desc: 'D20 Kader Zarı atışlarına +3 eklenir (minimum 10 gelir).',
+  },
+  {
+    id: 'cursed_pact_greed',
+    name: 'Lanetli Açgözlülük',
+    icon: '🩸',
+    cursed: true,
+    desc: 'Lanetli Anlaşma: Anında +150 Altın ve +%25 öldürme altını, fakat düşmanlar +%12 hızlı!',
+  },
+];
+
+export const COMBOS = [
+  {
+    id: 'shatter',
+    name: 'Buz Kırımı',
+    icon: '❄⚔',
+    desc: 'Yavaşlamış veya Donmuş düşmanlara Demir Cellat +%35 (Çığ Lordu ile +%60) hasar vurur.',
+  },
+  {
+    id: 'acid_melt',
+    name: 'Asit Eritmesi',
+    icon: '☣⚗',
+    desc: 'Zırhı erimiş ve Zehirli hedefler saniyede +%45 daha fazla zehir hasarı alır.',
+  },
+  {
+    id: 'plague_burst',
+    name: 'Veba Patlaması',
+    icon: '☣💀',
+    desc: 'Zehirli + Ruh Mühürlü düşman ölünce etrafına zehir patlaması saçar.',
+  },
+  {
+    id: 'oracle_spark',
+    name: 'Kahin Kıvılcımı',
+    icon: '☀◈',
+    desc: 'Kızıl Kahin halesi içindeki her kritik vuruş +2 Ruh Manası kazandırır.',
+  },
+];
 
 export function resolveFateFromRoll(roll) {
   if (roll === 20) {

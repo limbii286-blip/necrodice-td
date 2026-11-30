@@ -1,11 +1,10 @@
 # Necrodice: Bastion — Handoff
 
-- **Current Commit:** `b5a5dea` on `main` (32-file MVP: *Kızıl Vadi*, 6 towers, 15 waves, 3 bosses, D20 Fate, 4 Joker cards, desktop + mobile verified).
-- **Research Memory Added:** `AGENTS.md`, `.agents/memory/td-research-bible.md`, `.agents/memory/decisions.md` synthesizing lessons from *Kingdom Rush*, *Bloons TD 6*, *Thronefall*, *Nordhold*, *Emberward*, *GemCraft*, *Dungeon Warfare*, *Cursed Treasure*, *Arknights*, *PvZ*, and *Defense Grid*.
-- **Next Recommended Step:** **Phase 1** implementation:
-  1. Next-Wave Preview strip + enemy trait badges
-  2. Tier-3 Branching Evolutions (Y-split, 2 paths per tower)
-  3. Multiplicative Status Combo Reactions (*Buz Kırımı*, *Asit Eritmesi*, *Veba Patlaması*, *Kahin Kıvılcımı*)
-  4. *Corrupted Merchant* Relic Draft (Pick 1 of 3 + reroll)
-  5. Tower Damage/Kill stats, Build Range Preview, and 1×/2×/3× speed toggle
-- **Remote:** `origin` configured at `https://github.com/limbii286-blip/necrodice-td.git` (unpushed).
+- **Latest Release:** **Necrodice: Bastion 2.0** (Phases 1–3 complete), verified on desktop (`1440×900`) and mobile (`390×844`) with 0 console errors and 0 404s.
+- **Implemented Systems:**
+  - **Maps & Runic Pads:** 3 gothic biomes (*Kızıl Vadi*, *Buzul Kalesi*, *Altın Mahzen*) with Runic Pads (`⚔` Kan, `◎` Kahin, `⚡` Fırtına, `◈` Ruh).
+  - **Towers & Y-Split Evolutions:** 6 hero towers × 2 Tier-3 specializations (12 final forms), build hover range preview, and per-tower `Hasar` / `Leş` counters.
+  - **Status Combos:** *Buz Kırımı*, *Asit Eritmesi*, *Veba Patlaması*, and *Kahin Kıvılcımı*.
+  - **Active Control & Risk:** *Kemik Muhafızı* Skeleton Guard blockers with `⚑ Toplanma Noktası`, Next-Wave Preview ribbon, `1× / 2× / 3×` speed, `🔥 Lanetli` wave escalation, and D20 Fate gold reroll.
+  - **Roguelike & Meta:** *Bozulmuş Tüccar* 3-choose-1 Relic Draft (12 relics, reroll/skip), 1–3 Star map ratings, `localStorage` *Nekro-Grimoire* (5 upgrades × 3 ranks), and **Endless Mode** (Wave 16+).
+- **Remote:** `origin` at `https://github.com/limbii286-blip/necrodice-td.git` (unpushed).
