@@ -34,11 +34,11 @@ function samplePath(pathData, dist) {
   for (const s of pathData.segments) {
     if (clamped <= s.startDist + s.segLen) {
       const t = s.segLen > 0 ? (clamped - s.startDist) / s.segLen : 0;
-      return { x: s.ax + s.dx * t, y: s.ay + s.dy * t };
+      return { x: s.ax + s.dx * t, y: s.ay + s.dy * t, dx: s.dx };
     }
   }
   const last = pathData.segments[pathData.segments.length - 1];
-  return { x: last.bx, y: last.by };
+  return { x: last.bx, y: last.by, dx: last.dx };
 }
 
 function nearestPointOnPath(waypoints, px, py) {
@@ -62,22 +62,22 @@ export class GameEngine {
   constructor(callbacks = {}) {
     this.cb = callbacks;
     this.nextId = 1;
-    this.mapId = 'crimson_vale';
-    this.map = MAPS.crimson_vale;
+    this.mapId = 'emerald_rift';
+    this.map = MAPS.emerald_rift;
     this.pathData = buildPathSamples(this.map.waypoints);
-    this.reset('normal', 'crimson_vale');
+    this.reset('normal', 'emerald_rift');
   }
 
   reset(difficulty = 'normal', mapId = this.mapId) {
     this.difficulty = difficulty;
-    this.mapId = MAPS[mapId] ? mapId : 'crimson_vale';
+    this.mapId = MAPS[mapId] ? mapId : 'emerald_rift';
     this.map = MAPS[this.mapId];
     this.pathData = buildPathSamples(this.map.waypoints);
 
     const meta = metaStore.getBonuses();
     this.metaBonuses = meta;
 
-    this.phase = 'title'; // title | playing | paused | d20_roll | merchant | victory | defeat
+    this.phase = 'title';
     this.gold = 260 + meta.extraGold;
     this.lives = 20 + meta.extraLives;
     this.maxLives = this.lives;
@@ -94,7 +94,9 @@ export class GameEngine {
     this.guards = [];
     this.projectiles = [];
     this.beams = [];
+    this.lightnings = [];
     this.clouds = [];
+    this.craters = [];
     this.particles = [];
     this.rings = [];
     this.floatingTexts = [];
@@ -120,7 +122,6 @@ export class GameEngine {
     this.cardCooldowns = {};
     for (const c of JOKER_CARDS) this.cardCooldowns[c.id] = 0;
 
-    // Game feel (trauma camera shake & hit-stop)
     this.trauma = 0;
     this.shakeTime = 0;
     this.shakeOffset = { x: 0, y: 0 };
@@ -151,7 +152,7 @@ export class GameEngine {
   }
 
   getCardCost(card) {
-    return this.hasRelic('soul_lantern') ? Math.round(card.cost * 0.8) : card.cost;
+    return this.hasRelic('mana_crystal') ? Math.round(card.cost * 0.8) : card.cost;
   }
 
   getBuildCost(typeId) {
@@ -256,7 +257,7 @@ export class GameEngine {
       const bonus = 15 + this.wave * 2;
       this.gold += bonus;
       this.stats.goldEarned += bonus;
-      this._addFloatingText(this.map.portal.x + 70, this.map.portal.y - 18, `+${bonus} Erken Çağrı`, '#fae2a8');
+      this._addFloatingText(this.map.portal.x + 70, this.map.portal.y - 18, `+${bonus} Erken Çağrı`, '#f0e6d2');
     }
 
     const nextWaveNum = this.wave + 1;
@@ -352,6 +353,7 @@ export class GameEngine {
       def,
       x: pos.x,
       y: pos.y,
+      facingX: pos.dx >= 0 ? 1 : -1,
       dist: startDist,
       hp,
       maxHp: hp,
@@ -360,19 +362,14 @@ export class GameEngine {
       slowTimer: 0,
       slowAmount: 0,
       freezeTimer: 0,
-      poisonTimer: 0,
-      poisonDps: 0,
-      poisonContagion: false,
-      poisonSourceTower: null,
-      bleedTimer: 0,
-      bleedDps: 0,
-      bleedSourceTower: null,
+      burnTimer: 0,
+      burnDps: 0,
+      burnSourceTower: null,
       shredTimer: 0,
       shredAmount: 0,
-      vulnBonus: 0,
       shatterVuln: 0,
-      soulMarkTimer: 0,
-      soulGoldBonus: 0,
+      arcaneMarkTimer: 0,
+      arcaneBonus: 0,
       hitFlash: 0,
       frenzyTimer: 0,
       abilityCooldown: def.boss ? 5.5 : 0,
@@ -402,6 +399,7 @@ export class GameEngine {
       branch: null,
       x: pad.x,
       y: pad.y,
+      aimAngle: -0.4,
       cooldown: 0.15,
       targetMode: 'first',
       recoil: 0,
@@ -417,7 +415,12 @@ export class GameEngine {
     this.towers.push(tower);
     this.stats.towersBuilt += 1;
 
-    this.rings.push({ x: pad.x, y: pad.y, r: 8, maxR: 48, life: 0.35, maxLife: 0.35, color: '#e8c374' });
+    if (towerTypeId === 'barracks') {
+      tower.rallyPoint = nearestPointOnPath(this.map.waypoints, tower.x, tower.y);
+      this._syncGuardsForTower(tower, getTowerStats(tower));
+    }
+
+    this.rings.push({ x: pad.x, y: pad.y, r: 8, maxR: 48, life: 0.35, maxLife: 0.35, color: '#f0c75e' });
     sfx.build();
     this._emitHud();
     return tower;
@@ -441,48 +444,70 @@ export class GameEngine {
     }
 
     const stats = getTowerStats(t);
-    if (t.typeId === 'necromancer' && t.branch === 'a') {
-      t.rallyPoint = nearestPointOnPath(this.map.waypoints, t.x, t.y);
-      this._spawnGuardsForTower(t, stats);
+    if (t.typeId === 'barracks') {
+      if (!t.rallyPoint) t.rallyPoint = nearestPointOnPath(this.map.waypoints, t.x, t.y);
+      this._syncGuardsForTower(t, stats);
     }
 
-    this.rings.push({ x: t.x, y: t.y, r: 10, maxR: 62, life: 0.42, maxLife: 0.42, color: stats.color || '#fae2a8' });
-    this._addFloatingText(t.x, t.y - 28, t.tier === 2 ? `${stats.name}!` : `Seviye ${t.tier + 1}!`, '#fae2a8');
+    this.rings.push({ x: t.x, y: t.y, r: 10, maxR: 62, life: 0.42, maxLife: 0.42, color: stats.color || '#f0e6d2' });
+    this._addFloatingText(t.x, t.y - 28, t.tier === 2 ? `${stats.name}!` : `Seviye ${t.tier + 1}!`, '#f0e6d2');
     sfx.upgrade();
     this._emitHud();
     return true;
   }
 
-  _spawnGuardsForTower(tower, stats) {
-    const count = stats.guardCount || 2;
-    const bannerMult = this.hasRelic('necrotic_banner') ? 1.40 : 1.0;
-    const hp = Math.round((stats.guardHp || 220) * bannerMult);
-    const dmg = Math.round((stats.guardDmg || 26) * bannerMult);
-    for (let i = 0; i < count; i++) {
-      const offsetX = i === 0 ? -14 : 14;
-      const offsetY = i === 0 ? -6 : 6;
-      this.guards.push({
-        id: this.nextId++,
-        towerId: tower.id,
-        tower,
-        offsetX,
-        offsetY,
-        x: tower.x,
-        y: tower.y,
-        hp,
-        maxHp: hp,
-        dmg,
-        attackCooldown: 0,
-        respawnTimer: 0,
-        respawnDur: stats.guardRespawn || 6.0,
-        engagedEnemyId: null,
-      });
+  _syncGuardsForTower(tower, stats) {
+    const existing = this.guards.filter((g) => g.towerId === tower.id);
+    const targetCount = stats.guardCount || 2;
+    const bannerMult = this.hasRelic('vanguard_banner') ? 1.40 : 1.0;
+    const hp = Math.round((stats.guardHp || 170) * bannerMult);
+    const dmg = Math.round((stats.guardDmg || 18) * bannerMult);
+    const offsets = [
+      { ox: -13, oy: -5 },
+      { ox: 13, oy: 5 },
+      { ox: 0, oy: -12 },
+    ];
+
+    for (let i = 0; i < targetCount; i++) {
+      const off = offsets[i % offsets.length];
+      if (existing[i]) {
+        const g = existing[i];
+        g.maxHp = hp;
+        g.hp = hp;
+        g.dmg = dmg;
+        g.thorns = stats.guardThorns || 0;
+        g.critChance = stats.guardCrit || 0;
+        g.attackRate = stats.rate || 1.0;
+        g.respawnDur = stats.guardRespawn || 6.0;
+        g.respawnTimer = 0;
+      } else {
+        const rp = tower.rallyPoint || { x: tower.x, y: tower.y };
+        this.guards.push({
+          id: this.nextId++,
+          towerId: tower.id,
+          tower,
+          offsetX: off.ox,
+          offsetY: off.oy,
+          x: rp.x + off.ox,
+          y: rp.y + off.oy,
+          hp,
+          maxHp: hp,
+          dmg,
+          thorns: stats.guardThorns || 0,
+          critChance: stats.guardCrit || 0,
+          attackRate: stats.rate || 1.0,
+          attackCooldown: 0,
+          respawnTimer: 0,
+          respawnDur: stats.guardRespawn || 6.0,
+          engagedEnemyId: null,
+        });
+      }
     }
   }
 
   startRallyMode(towerId) {
     const t = this.towers.find((tw) => tw.id === towerId);
-    if (!t || t.typeId !== 'necromancer' || t.branch !== 'a') return false;
+    if (!t || t.typeId !== 'barracks') return false;
     this.rallyingTowerId = towerId;
     this.armedCardId = null;
     sfx.click();
@@ -492,8 +517,7 @@ export class GameEngine {
   setRallyPoint(towerId, worldX, worldY) {
     const t = this.towers.find((tw) => tw.id === towerId);
     if (!t) return false;
-    const stats = getTowerStats(t);
-    const range = stats.range * (t.rune?.rangeMult || 1);
+    const range = this.getEffectiveTowerRange(t);
     let rx = worldX;
     let ry = worldY;
     const dist = Math.hypot(rx - t.x, ry - t.y);
@@ -509,7 +533,6 @@ export class GameEngine {
       t.rallyPoint = { x: rx, y: ry };
     }
 
-    // Release engaged enemies so guards reposition
     for (const g of this.guards) {
       if (g.towerId === t.id && g.engagedEnemyId) {
         const en = this.enemies.find((e) => e.id === g.engagedEnemyId);
@@ -519,8 +542,8 @@ export class GameEngine {
     }
 
     this.rallyingTowerId = null;
-    this.rings.push({ x: t.rallyPoint.x, y: t.rallyPoint.y, r: 6, maxR: 34, life: 0.35, maxLife: 0.35, color: '#6df5c8' });
-    this._addFloatingText(t.rallyPoint.x, t.rallyPoint.y - 18, 'Toplanma Noktası', '#6df5c8');
+    this.rings.push({ x: t.rallyPoint.x, y: t.rallyPoint.y, r: 6, maxR: 34, life: 0.35, maxLife: 0.35, color: '#0ac8b9' });
+    this._addFloatingText(t.rallyPoint.x, t.rallyPoint.y - 18, 'Toplanma Noktası', '#0ac8b9');
     sfx.click();
     return true;
   }
@@ -535,7 +558,6 @@ export class GameEngine {
     const pad = this.pads.find((p) => p.id === t.padId);
     if (pad) pad.tower = null;
 
-    // Remove owned guards and free blocked enemies
     for (let i = this.guards.length - 1; i >= 0; i--) {
       if (this.guards[i].towerId === t.id) {
         const gid = this.guards[i].id;
@@ -548,7 +570,7 @@ export class GameEngine {
 
     if (this.rallyingTowerId === t.id) this.rallyingTowerId = null;
     this.towers.splice(idx, 1);
-    this._addFloatingText(t.x, t.y - 24, `+${refund} ✦`, '#e8c374');
+    this._addFloatingText(t.x, t.y - 24, `+${refund} ✦`, '#f0c75e');
     sfx.sell();
     this._emitHud();
     return true;
@@ -570,12 +592,12 @@ export class GameEngine {
       return false;
     }
     if ((this.cardCooldowns[cardId] || 0) > 0) {
-      this._toast('Kart bekleme süresinde!');
+      this._toast('Büyü bekleme süresinde!');
       return false;
     }
     const cost = this.getCardCost(card);
     if (this.mana < cost) {
-      this._toast('Yetersiz Ruh Manası!');
+      this._toast('Yetersiz Mana!');
       return false;
     }
     this.armedCardId = cardId;
@@ -601,20 +623,21 @@ export class GameEngine {
     this.stats.spellsCast += 1;
     sfx.joker();
 
-    if (card.id === 'meteor') {
+    if (card.id === 'comet') {
       this.addTrauma(0.75);
       this.triggerHitStop(0.06);
       sfx.explosion();
-      this.rings.push({ x, y, r: 12, maxR: card.radius, life: 0.55, maxLife: 0.55, color: '#ff5247' });
-      this._spawnParticles(x, y, '#ff6b4a', 24, 150);
+      this._addCrater(x, y, 28);
+      this.rings.push({ x, y, r: 12, maxR: card.radius, life: 0.55, maxLife: 0.55, color: '#ff7b3b' });
+      this._spawnParticles(x, y, '#ff9642', 24, 150);
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const e = this.enemies[i];
         if (Math.hypot(e.x - x, e.y - y) <= card.radius + e.def.radius) {
-          this._damageEnemy(e, 160, true, 'fire');
+          this._damageEnemy(e, 170, true, 'fire');
         }
       }
-      this._addFloatingText(x, y - 20, 'KAN METEORU!', '#ff766b');
-    } else if (card.id === 'frost_seal') {
+      this._addFloatingText(x, y - 20, 'GÖKTAŞI!', '#ff9642');
+    } else if (card.id === 'glacial') {
       this.addTrauma(0.3);
       sfx.hit('frost');
       this.rings.push({ x, y, r: 12, maxR: card.radius, life: 0.55, maxLife: 0.55, color: '#7be0ff' });
@@ -626,10 +649,10 @@ export class GameEngine {
           this._damageEnemy(e, 45, true, 'frost');
         }
       }
-      this._addFloatingText(x, y - 20, 'BUZUL MÜHRÜ!', '#8ce3ff');
-    } else if (card.id === 'oracle_haste') {
-      this.rings.push({ x, y, r: 12, maxR: card.radius, life: 0.6, maxLife: 0.6, color: '#fae2a8' });
-      this._spawnParticles(x, y, '#fae2a8', 16, 95);
+      this._addFloatingText(x, y - 20, 'AYAZ DALGASI!', '#8ce3ff');
+    } else if (card.id === 'overdrive') {
+      this.rings.push({ x, y, r: 12, maxR: card.radius, life: 0.6, maxLife: 0.6, color: '#0ac8b9' });
+      this._spawnParticles(x, y, '#0ac8b9', 16, 95);
       let buffed = 0;
       for (const t of this.towers) {
         if (Math.hypot(t.x - x, t.y - y) <= card.radius) {
@@ -637,29 +660,43 @@ export class GameEngine {
           buffed += 1;
         }
       }
-      this._addFloatingText(x, y - 20, buffed > 0 ? `+${buffed} Kule Hızlandı!` : 'Kule Yok', '#fae2a8');
-    } else if (card.id === 'death_dice') {
-      const roll = this._rollD20Number();
+      this._addFloatingText(x, y - 20, buffed > 0 ? `+${buffed} Kule Hızlandı!` : 'Kule Yok', '#0ac8b9');
+    } else if (card.id === 'smite') {
       sfx.dice();
-      this.addTrauma(roll === 20 ? 0.85 : 0.45);
-      this.rings.push({ x, y, r: 10, maxR: card.radius, life: 0.5, maxLife: 0.5, color: '#e63946' });
-      this._spawnParticles(x, y, '#e63946', 18, 130);
+      this.addTrauma(0.65);
+      this.lightnings.push({
+        points: [
+          { x: x - 12, y: 0 },
+          { x: x + 10, y: y * 0.35 },
+          { x: x - 8, y: y * 0.7 },
+          { x, y },
+        ],
+        life: 0.28,
+        maxLife: 0.28,
+        color: '#f0c75e',
+        width: 4.5,
+      });
+      this.rings.push({ x, y, r: 10, maxR: card.radius, life: 0.45, maxLife: 0.45, color: '#f0c75e' });
+      this._spawnParticles(x, y, '#f0c75e', 18, 130);
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const e = this.enemies[i];
         if (Math.hypot(e.x - x, e.y - y) <= card.radius + e.def.radius) {
-          if (roll === 20) {
-            const dmg = e.def.boss ? Math.round(e.maxHp * 0.25) : e.hp + 999;
-            this._damageEnemy(e, dmg, true, 'execute');
-          } else {
-            this._damageEnemy(e, roll * 22, true, 'dice');
-          }
+          let dmg = 320;
+          if (e.def.boss) dmg = Math.max(320, Math.round(e.maxHp * 0.25));
+          else if (e.hp / e.maxHp <= 0.35) dmg = 640;
+          this._damageEnemy(e, dmg, true, 'execute');
         }
       }
-      this._addFloatingText(x, y - 24, roll === 20 ? 'ZAR: 20 İNFAZ!' : `ZAR: ${roll}`, '#fae2a8');
+      this._addFloatingText(x, y - 24, 'YILDIRIM İNFAZI!', '#f0c75e');
     }
 
     this._emitHud();
     return true;
+  }
+
+  _addCrater(x, y, r) {
+    if (this.craters.length > 18) this.craters.shift();
+    this.craters.push({ x, y, r, life: 6.0, maxLife: 6.0 });
   }
 
   getEffectiveTowerRange(tower) {
@@ -675,11 +712,11 @@ export class GameEngine {
     if (tower.rune?.dmgMult) dmgMult *= tower.rune.dmgMult;
     if (tower.rune?.rateMult) rateMult += tower.rune.rateMult - 1;
 
-    if (this.hasRelic('blood_chalice')) {
+    if (this.hasRelic('hextech_core')) {
       dmgMult *= 1.12;
       critChance += 0.08;
     }
-    if (this.hasRelic('executioner_oath')) {
+    if (this.hasRelic('zeal_blade')) {
       rateMult += 0.15;
     }
     if (tower.hasteTimer > 0) rateMult += 0.65;
@@ -687,12 +724,12 @@ export class GameEngine {
     let bestAuraRate = 0;
     let bestAuraCrit = 0;
     let bestAuraDmg = 0;
-    let inOracleAura = false;
+    let inAura = false;
     for (const other of this.towers) {
-      if (other.typeId !== 'oracle' || other.id === tower.id) continue;
+      if (other.typeId !== 'shrine' || other.id === tower.id) continue;
       const stats = getTowerStats(other);
-      if (Math.hypot(other.x - tower.x, other.y - tower.y) <= (stats.auraRange || 165)) {
-        inOracleAura = true;
+      if (Math.hypot(other.x - tower.x, other.y - tower.y) <= (stats.auraRange || 170)) {
+        inAura = true;
         bestAuraRate = Math.max(bestAuraRate, stats.auraRate || 0);
         bestAuraCrit = Math.max(bestAuraCrit, stats.auraCrit || 0);
         bestAuraDmg = Math.max(bestAuraDmg, stats.auraDmg || 0);
@@ -702,7 +739,7 @@ export class GameEngine {
     critChance += bestAuraCrit;
     dmgMult *= 1 + bestAuraDmg;
 
-    return { rateMult, dmgMult, critChance, inOracleAura };
+    return { rateMult, dmgMult, critChance, inAura };
   }
 
   update(rawDt) {
@@ -736,7 +773,7 @@ export class GameEngine {
       }
     }
     if (this.waveActive && this.mana < this.maxMana) {
-      const manaMult = (this.metaBonuses?.manaRegenMult || 1.0) * (this.hasRelic('soul_lantern') ? 1.40 : 1.0);
+      const manaMult = (this.metaBonuses?.manaRegenMult || 1.0) * (this.hasRelic('mana_crystal') ? 1.40 : 1.0);
       this.mana = Math.min(this.maxMana, this.mana + dt * 1.6 * manaMult);
     }
 
@@ -749,7 +786,7 @@ export class GameEngine {
       }
     }
 
-    // Lingering poison clouds (Salgın Lordu)
+    // Plasma burn zones (Hextech Havanı)
     for (let i = this.clouds.length - 1; i >= 0; i--) {
       const cl = this.clouds[i];
       cl.life -= dt;
@@ -759,14 +796,13 @@ export class GameEngine {
       }
       for (const e of this.enemies) {
         if (Math.hypot(e.x - cl.x, e.y - cl.y) <= cl.r + e.def.radius) {
-          e.poisonTimer = Math.max(e.poisonTimer, 1.0);
-          e.poisonDps = Math.max(e.poisonDps, cl.dps);
-          e.poisonSourceTower = cl.tower;
+          e.burnTimer = Math.max(e.burnTimer, 1.0);
+          e.burnDps = Math.max(e.burnDps, cl.dps);
+          e.burnSourceTower = cl.tower;
         }
       }
     }
 
-    // Skeleton Guards update
     this._updateGuards(dt);
 
     // Update enemies
@@ -776,43 +812,33 @@ export class GameEngine {
       if (e.slowTimer > 0) e.slowTimer = Math.max(0, e.slowTimer - dt);
       if (e.freezeTimer > 0) e.freezeTimer = Math.max(0, e.freezeTimer - dt);
       if (e.shredTimer > 0) e.shredTimer = Math.max(0, e.shredTimer - dt);
-      if (e.soulMarkTimer > 0) e.soulMarkTimer = Math.max(0, e.soulMarkTimer - dt);
+      if (e.arcaneMarkTimer > 0) e.arcaneMarkTimer = Math.max(0, e.arcaneMarkTimer - dt);
       if (e.frenzyTimer > 0) e.frenzyTimer = Math.max(0, e.frenzyTimer - dt);
 
-      // Poison DoT + Asit Eritmesi combo
-      if (e.poisonTimer > 0) {
-        e.poisonTimer = Math.max(0, e.poisonTimer - dt);
-        let pMult = this.hasRelic('plague_censer') ? 1.35 : 1.0;
-        if (e.shredTimer > 0) pMult *= 1.45; // Asit Eritmesi
-        const pDmg = e.poisonDps * pMult * dt;
-        e.hp -= pDmg;
-        if (e.poisonSourceTower) e.poisonSourceTower.totalDamage += pDmg;
-      }
-
-      // Bleed DoT (Kan Biçicisi)
-      if (e.bleedTimer > 0) {
-        e.bleedTimer = Math.max(0, e.bleedTimer - dt);
-        const bDmg = e.bleedDps * dt;
+      if (e.burnTimer > 0) {
+        e.burnTimer = Math.max(0, e.burnTimer - dt);
+        const bMult = this.hasRelic('runic_catalyst') ? 1.35 : 1.0;
+        const bDmg = e.burnDps * bMult * dt;
         e.hp -= bDmg;
-        if (e.bleedSourceTower) e.bleedSourceTower.totalDamage += bDmg;
+        if (e.burnSourceTower) e.burnSourceTower.totalDamage += bDmg;
       }
 
       if (e.def.boss) {
-        if (e.typeId === 'boss_vampire' && e.poisonTimer <= 0 && e.hp < e.maxHp) {
+        if (e.typeId === 'boss_drake' && e.burnTimer <= 0 && e.hp < e.maxHp) {
           e.hp = Math.min(e.maxHp, e.hp + 22 * dt);
         }
         e.abilityCooldown -= dt;
         if (e.abilityCooldown <= 0) {
-          if (e.typeId === 'boss_werewolf') {
+          if (e.typeId === 'boss_alpha') {
             e.frenzyTimer = 2.6;
             e.abilityCooldown = 7.5;
             this._addFloatingText(e.x, e.y - 28, 'ULUMA!', '#ff8559');
-          } else if (e.typeId === 'boss_cursed_king') {
+          } else if (e.typeId === 'boss_baron') {
             e.abilityCooldown = 7.0;
             for (let s = 0; s < 3; s++) {
-              this._spawnEnemy('skeleton', Math.max(0, e.dist - 24 - s * 20));
+              this._spawnEnemy('voidling', Math.max(0, e.dist - 24 - s * 20));
             }
-            this._addFloatingText(e.x, e.y - 30, 'İSKELET ÇAĞRISI!', '#e8c374');
+            this._addFloatingText(e.x, e.y - 30, 'HİÇLİK ÇAĞRISI!', '#c97bff');
           } else {
             e.abilityCooldown = 99;
           }
@@ -820,12 +846,11 @@ export class GameEngine {
       }
 
       if (e.hp <= 0) {
-        this._handleEnemyDeath(e, e.poisonSourceTower || e.bleedSourceTower);
+        this._handleEnemyDeath(e, e.burnSourceTower);
         this.enemies.splice(i, 1);
         continue;
       }
 
-      // Check if blocking guard is still valid
       let isBlocked = false;
       if (e.blockedByGuardId) {
         const g = this.guards.find((gd) => gd.id === e.blockedByGuardId && gd.hp > 0);
@@ -857,12 +882,15 @@ export class GameEngine {
       const pos = samplePath(this.pathData, e.dist);
       e.x = pos.x;
       e.y = pos.y;
+      if (Math.abs(pos.dx) > 1) e.facingX = pos.dx > 0 ? 1 : -1;
     }
 
     // Update towers
     for (const t of this.towers) {
       if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - realDt * 4.5);
       if (t.hasteTimer > 0) t.hasteTimer = Math.max(0, t.hasteTimer - dt);
+      if (t.typeId === 'barracks') continue;
+
       t.cooldown -= dt;
       if (t.cooldown > 0) continue;
 
@@ -876,10 +904,11 @@ export class GameEngine {
         continue;
       }
 
+      t.aimAngle = Math.atan2(targets[0].y - t.y, targets[0].x - t.x);
       t.cooldown = 1 / (tierStats.rate * buffs.rateMult);
       t.recoil = 1;
 
-      if (t.typeId === 'oracle') {
+      if (t.typeId === 'shrine') {
         const tgt = targets[0];
         let baseDmg = tierStats.damage;
         if (tierStats.beamRamp) {
@@ -888,32 +917,41 @@ export class GameEngine {
             t.beamTargetId = tgt.id;
             t.beamRamp = 0;
           }
-          baseDmg *= 1 + t.beamRamp * 0.18;
+          baseDmg *= 1 + t.beamRamp * 0.20;
         }
         const dmg = this._computeTowerDamage(baseDmg, buffs, tgt, t, tierStats);
-        this._damageEnemy(tgt, dmg.amount, false, 'oracle', dmg.crit, t, buffs.inOracleAura);
+        this._damageEnemy(tgt, dmg.amount, false, 'shrine', dmg.crit, t, buffs.inAura);
         this.beams.push({
           x1: t.x,
-          y1: t.y - 6,
+          y1: t.y - 26,
           x2: tgt.x,
           y2: tgt.y,
           life: 0.16,
           maxLife: 0.16,
-          color: tierStats.color || '#f2b857',
+          color: tierStats.color || '#f0c75e',
         });
         sfx.hit('oracle');
+      } else if (t.typeId === 'mage' && tierStats.chainCount) {
+        this._fireChainLightning(t, targets[0], tierStats, buffs);
       } else {
         for (const tgt of targets) {
+          const dist = Math.hypot(tgt.x - t.x, tgt.y - (t.y - 14));
+          const spd = tierStats.projSpeed || 400;
           this.projectiles.push({
             x: t.x,
-            y: t.y - 8,
+            y: t.y - 14,
+            startX: t.x,
+            startY: t.y - 14,
             target: tgt,
             lastX: tgt.x,
             lastY: tgt.y,
+            progress: 0,
+            totalTime: Math.max(0.08, dist / spd),
+            arcHeight: tierStats.arc ? 52 : 0,
             tower: t,
             tierStats,
             buffs,
-            speed: tierStats.projSpeed || 380,
+            speed: spd,
           });
         }
       }
@@ -926,16 +964,32 @@ export class GameEngine {
         p.lastX = p.target.x;
         p.lastY = p.target.y;
       }
-      const dx = p.lastX - p.x;
-      const dy = p.lastY - p.y;
-      const dist = Math.hypot(dx, dy);
-      const step = p.speed * dt;
-      if (dist <= step + 8) {
-        this._resolveProjectileHit(p);
-        this.projectiles.splice(i, 1);
+
+      if (p.arcHeight > 0) {
+        p.progress += dt / p.totalTime;
+        if (p.progress >= 1) {
+          p.x = p.lastX;
+          p.y = p.lastY;
+          this._resolveProjectileHit(p);
+          this.projectiles.splice(i, 1);
+        } else {
+          const u = p.progress;
+          p.x = p.startX + (p.lastX - p.startX) * u;
+          p.y = p.startY + (p.lastY - p.startY) * u - Math.sin(u * Math.PI) * p.arcHeight;
+        }
       } else {
-        p.x += (dx / dist) * step;
-        p.y += (dy / dist) * step;
+        const dx = p.lastX - p.x;
+        const dy = p.lastY - p.y;
+        const dist = Math.hypot(dx, dy);
+        const step = p.speed * dt;
+        p.angle = Math.atan2(dy, dx);
+        if (dist <= step + 8) {
+          this._resolveProjectileHit(p);
+          this.projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / dist) * step;
+          p.y += (dy / dist) * step;
+        }
       }
     }
 
@@ -943,6 +997,14 @@ export class GameEngine {
     for (let i = this.beams.length - 1; i >= 0; i--) {
       this.beams[i].life -= realDt;
       if (this.beams[i].life <= 0) this.beams.splice(i, 1);
+    }
+    for (let i = this.lightnings.length - 1; i >= 0; i--) {
+      this.lightnings[i].life -= realDt;
+      if (this.lightnings[i].life <= 0) this.lightnings.splice(i, 1);
+    }
+    for (let i = this.craters.length - 1; i >= 0; i--) {
+      this.craters[i].life -= dt;
+      if (this.craters[i].life <= 0) this.craters.splice(i, 1);
     }
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i];
@@ -966,12 +1028,50 @@ export class GameEngine {
       if (ft.life <= 0) this.floatingTexts.splice(i, 1);
     }
 
-    // Wave completion
     if (this.waveActive && this.spawnQueue.length === 0 && this.enemies.length === 0) {
       this._onWaveCompleted();
     } else if (cdChanged) {
       this._emitHud();
     }
+  }
+
+  _fireChainLightning(tower, firstTarget, tierStats, buffs) {
+    const hitIds = new Set();
+    const pts = [{ x: tower.x, y: tower.y - 26 }];
+    let cur = firstTarget;
+    let mult = 1.0;
+
+    for (let hop = 0; hop < (tierStats.chainCount || 4); hop++) {
+      if (!cur || cur.hp <= 0) break;
+      hitIds.add(cur.id);
+      pts.push({ x: cur.x, y: cur.y });
+      const dmg = this._computeTowerDamage(tierStats.damage * mult, buffs, cur, tower, tierStats);
+      cur.arcaneMarkTimer = Math.max(cur.arcaneMarkTimer, 4.0);
+      this._damageEnemy(cur, dmg.amount, false, 'mage', dmg.crit, tower, buffs.inAura, tierStats.armorPierce || 0.85);
+      this._spawnParticles(cur.x, cur.y, '#38e8ff', 4, 65);
+
+      let next = null;
+      let bestD = 140;
+      for (const e of this.enemies) {
+        if (e.hp <= 0 || hitIds.has(e.id)) continue;
+        const d = Math.hypot(e.x - cur.x, e.y - cur.y);
+        if (d <= bestD) {
+          bestD = d;
+          next = e;
+        }
+      }
+      cur = next;
+      mult *= 0.85;
+    }
+
+    this.lightnings.push({
+      points: pts,
+      life: 0.22,
+      maxLife: 0.22,
+      color: '#38e8ff',
+      width: 3,
+    });
+    sfx.hit('oracle');
   }
 
   _updateGuards(dt) {
@@ -983,7 +1083,7 @@ export class GameEngine {
           const rp = g.tower.rallyPoint || { x: g.tower.x, y: g.tower.y };
           g.x = rp.x + g.offsetX;
           g.y = rp.y + g.offsetY;
-          this.rings.push({ x: g.x, y: g.y, r: 4, maxR: 22, life: 0.3, maxLife: 0.3, color: '#6df5c8' });
+          this.rings.push({ x: g.x, y: g.y, r: 4, maxR: 22, life: 0.3, maxLife: 0.3, color: '#38d9a9' });
         }
         continue;
       }
@@ -995,7 +1095,7 @@ export class GameEngine {
       const homeY = rp.y + g.offsetY;
 
       let target = g.engagedEnemyId ? this.enemies.find((e) => e.id === g.engagedEnemyId && e.hp > 0) : null;
-      if (target && Math.hypot(target.x - homeX, target.y - homeY) > 75) {
+      if (target && Math.hypot(target.x - homeX, target.y - homeY) > 78) {
         if (target.blockedByGuardId === g.id) target.blockedByGuardId = null;
         target = null;
       }
@@ -1004,7 +1104,7 @@ export class GameEngine {
         g.engagedEnemyId = null;
         for (const e of this.enemies) {
           if (e.hp <= 0 || e.blockedByGuardId) continue;
-          if (Math.hypot(e.x - homeX, e.y - homeY) <= 40) {
+          if (Math.hypot(e.x - homeX, e.y - homeY) <= 44) {
             target = e;
             g.engagedEnemyId = e.id;
             e.blockedByGuardId = g.id;
@@ -1013,31 +1113,36 @@ export class GameEngine {
         }
       }
 
-      const destX = target ? target.x + g.offsetX * 0.6 : homeX;
-      const destY = target ? target.y + g.offsetY * 0.4 : homeY;
+      const destX = target ? target.x + g.offsetX * 0.55 : homeX;
+      const destY = target ? target.y + g.offsetY * 0.45 : homeY;
       const dx = destX - g.x;
       const dy = destY - g.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 3) {
-        const move = Math.min(dist, 95 * dt);
+        const move = Math.min(dist, 105 * dt);
         g.x += (dx / dist) * move;
         g.y += (dy / dist) * move;
       }
 
       if (target) {
         if (g.attackCooldown <= 0) {
-          g.attackCooldown = 0.85;
-          this._damageEnemy(target, g.dmg, false, 'normal', false, g.tower, false);
-          this._spawnParticles(target.x, target.y, '#6df5c8', 3, 40);
+          g.attackCooldown = 1 / (g.attackRate || 1.0);
+          const crit = g.critChance && Math.random() < g.critChance;
+          const dmg = crit ? g.dmg * 1.75 : g.dmg;
+          this._damageEnemy(target, dmg, false, 'normal', crit, g.tower, false);
+          this._spawnParticles(target.x, target.y, '#e6f0ff', 3, 40);
         }
-        const enemyDps = target.def.boss ? 42 : target.typeId === 'dark_knight' ? 22 : 14;
+        const enemyDps = target.def.boss ? 42 : target.typeId === 'siege_cannon' ? 22 : 13;
         g.hp -= enemyDps * dt;
+        if (g.thorns && Math.random() < dt * 2.5) {
+          this._damageEnemy(target, g.thorns, true, 'normal', false, g.tower, false);
+        }
         if (g.hp <= 0) {
           g.hp = 0;
           g.respawnTimer = g.respawnDur;
           if (target.blockedByGuardId === g.id) target.blockedByGuardId = null;
           g.engagedEnemyId = null;
-          this._spawnParticles(g.x, g.y, '#d9ceb8', 7, 55);
+          this._spawnParticles(g.x, g.y, '#a8b8cc', 7, 55);
         }
       }
     }
@@ -1051,7 +1156,7 @@ export class GameEngine {
       const b = this.activeFate.waveClearBonus;
       this.gold += b;
       this.stats.goldEarned += b;
-      this._toast(`Ölüm Laneti Aşıldı! +${b} Bonus Altın`);
+      this._toast(`Hiçlik Taşkını Aşıldı! +${b} Bonus Altın`);
     }
 
     if (this.hasRelic('golden_scale')) {
@@ -1059,7 +1164,7 @@ export class GameEngine {
       if (interest > 0) {
         this.gold += interest;
         this.stats.goldEarned += interest;
-        this._addFloatingText(this.map.sanctuary.x - 40, this.map.sanctuary.y - 25, `+${interest} Faiz`, '#fae2a8');
+        this._addFloatingText(this.map.sanctuary.x - 40, this.map.sanctuary.y - 25, `+${interest} Faiz`, '#f0c75e');
       }
     }
 
@@ -1123,7 +1228,7 @@ export class GameEngine {
     this.relicIds.add(relicId);
     this.relics.push(relic);
 
-    if (relicId === 'sanctuary_ward') {
+    if (relicId === 'nexus_shield') {
       this.lives += 5;
       this.maxLives = Math.max(this.maxLives, this.lives);
       this.gold += 100;
@@ -1131,7 +1236,7 @@ export class GameEngine {
     } else if (relicId === 'cursed_pact_greed') {
       this.gold += 150;
       this.stats.goldEarned += 150;
-    } else if (relicId === 'necrotic_banner') {
+    } else if (relicId === 'vanguard_banner') {
       for (const g of this.guards) {
         g.maxHp = Math.round(g.maxHp * 1.4);
         g.hp = Math.round(g.hp * 1.4);
@@ -1194,22 +1299,15 @@ export class GameEngine {
 
   _computeTowerDamage(baseDmg, buffs, target, tower, tierStats) {
     let dmg = baseDmg * buffs.dmgMult;
-    let isExecute = false;
     let isShatter = false;
 
-    if (tower.typeId === 'executioner' && target) {
-      const thresh = tierStats.executeThreshold || 0.30;
-      const mult = tierStats.executeMult || 1.65;
-      if (target.hp / target.maxHp <= thresh) {
-        dmg *= mult;
-        isExecute = true;
-      }
-    }
-
-    // Buz Kırımı Combo: Slow/Freeze + Executioner (or Frost shatterVuln)
+    // Buz Kırımı Combo: Slow/Freeze + Archer/Artillery (or Frost shatterVuln)
     if (target && (target.slowTimer > 0 || target.freezeTimer > 0)) {
-      if (tower.typeId === 'executioner' || target.shatterVuln > 0) {
-        const bonus = (tower.typeId === 'executioner' ? 0.35 : 0) + (target.shatterVuln || 0) + (this.hasRelic('frost_heart') ? 0.20 : 0);
+      if (tower.typeId === 'archer' || tower.typeId === 'artillery' || target.shatterVuln > 0) {
+        const bonus =
+          (tower.typeId === 'archer' || tower.typeId === 'artillery' ? 0.35 : 0) +
+          (target.shatterVuln || 0) +
+          (this.hasRelic('frost_heart') ? 0.20 : 0);
         if (bonus > 0) {
           dmg *= 1 + bonus;
           isShatter = true;
@@ -1217,10 +1315,15 @@ export class GameEngine {
       }
     }
 
+    // Zırh Parçalama Combo: Shredded + Mage
+    if (target && target.shredTimer > 0 && tower.typeId === 'mage') {
+      dmg *= 1.35;
+    }
+
     const extraCrit = tierStats.critExtra || 0;
     const crit = Math.random() < buffs.critChance + extraCrit;
-    if (crit) dmg *= 1.75;
-    return { amount: dmg, crit, isExecute, isShatter };
+    if (crit) dmg *= tierStats.critMult || 1.75;
+    return { amount: dmg, crit, isShatter };
   }
 
   _resolveProjectileHit(p) {
@@ -1228,6 +1331,9 @@ export class GameEngine {
     const typeId = tower.typeId;
 
     if (tierStats.splash) {
+      if (tierStats.arc) {
+        this._addCrater(lastX, lastY, Math.min(26, tierStats.splash * 0.28));
+      }
       this.rings.push({
         x: lastX,
         y: lastY,
@@ -1237,8 +1343,8 @@ export class GameEngine {
         maxLife: 0.28,
         color: tierStats.color || tower.def.color,
       });
-      this._spawnParticles(lastX, lastY, tierStats.color || tower.def.color, 7, 70);
-      sfx.hit(typeId === 'frost' ? 'frost' : 'poison');
+      this._spawnParticles(lastX, lastY, tierStats.color || tower.def.color, 8, 75);
+      sfx.hit(typeId === 'frost' ? 'frost' : typeId === 'artillery' ? 'explosion' : 'normal');
 
       if (tierStats.cloudDur) {
         this.clouds.push({
@@ -1247,7 +1353,7 @@ export class GameEngine {
           r: tierStats.splash * 0.85,
           life: tierStats.cloudDur,
           maxLife: tierStats.cloudDur,
-          dps: tierStats.poisonDps,
+          dps: tierStats.burnDps || 35,
           tower,
         });
       }
@@ -1256,38 +1362,42 @@ export class GameEngine {
         const e = this.enemies[i];
         if (Math.hypot(e.x - lastX, e.y - lastY) <= tierStats.splash + e.def.radius) {
           const dmg = this._computeTowerDamage(tierStats.damage, buffs, e, tower, tierStats);
-          if (typeId === 'plague') {
-            e.poisonTimer = Math.max(e.poisonTimer, 3.5);
-            e.poisonDps = Math.max(e.poisonDps, tierStats.poisonDps);
-            e.poisonSourceTower = tower;
-            if (tierStats.contagion) e.poisonContagion = true;
-          } else if (typeId === 'frost') {
+          if (typeId === 'frost') {
             const slowVal = Math.min(0.75, tierStats.slow + (this.hasRelic('frost_heart') ? 0.10 : 0));
             e.slowTimer = Math.max(e.slowTimer, 2.6);
             e.slowAmount = Math.max(e.slowAmount, slowVal);
             if (tierStats.freezeChance && Math.random() < tierStats.freezeChance) {
-              e.freezeTimer = Math.max(e.freezeTimer, tierStats.freezeDur || 1.35);
+              e.freezeTimer = Math.max(e.freezeTimer, tierStats.freezeDur || 1.4);
             }
-            if (tierStats.shatterBonus) {
-              e.shatterVuln = Math.max(e.shatterVuln, tierStats.shatterBonus);
-            }
-          } else if (typeId === 'alchemist') {
+            if (tierStats.shatterBonus) e.shatterVuln = Math.max(e.shatterVuln, tierStats.shatterBonus);
+          } else if (typeId === 'artillery') {
             e.shredTimer = Math.max(e.shredTimer, 4.5);
-            e.shredAmount = Math.max(e.shredAmount, tierStats.shred);
-            if (tierStats.vulnBonus) e.vulnBonus = Math.max(e.vulnBonus, tierStats.vulnBonus);
+            e.shredAmount = Math.max(e.shredAmount, tierStats.shred || 0.30);
+            if (tierStats.burnDps) {
+              e.burnTimer = Math.max(e.burnTimer, 3.0);
+              e.burnDps = Math.max(e.burnDps, tierStats.burnDps);
+              e.burnSourceTower = tower;
+            }
+          } else if (typeId === 'mage') {
+            e.arcaneMarkTimer = Math.max(e.arcaneMarkTimer, 4.0);
+            if (tierStats.arcaneBonus) e.arcaneBonus = Math.max(e.arcaneBonus, tierStats.arcaneBonus);
           }
 
-          if (this.hasRelic('alchemical_fire')) {
+          if (this.hasRelic('shredder_flask')) {
             e.shredTimer = Math.max(e.shredTimer, 3.0);
             e.shredAmount = Math.max(e.shredAmount, 0.15);
           }
-          if (tierStats.bleedDps) {
-            e.bleedTimer = Math.max(e.bleedTimer, 3.0);
-            e.bleedDps = Math.max(e.bleedDps, tierStats.bleedDps);
-            e.bleedSourceTower = tower;
-          }
 
-          this._damageEnemy(e, dmg.amount, false, dmg.isShatter ? 'shatter' : typeId, dmg.crit, tower, buffs.inOracleAura);
+          this._damageEnemy(
+            e,
+            dmg.amount,
+            false,
+            dmg.isShatter ? 'shatter' : typeId,
+            dmg.crit,
+            tower,
+            buffs.inAura,
+            tierStats.armorPierce || 0
+          );
         }
       }
       return;
@@ -1295,36 +1405,42 @@ export class GameEngine {
 
     if (p.target && p.target.hp > 0) {
       const dmg = this._computeTowerDamage(tierStats.damage, buffs, p.target, tower, tierStats);
-      if (typeId === 'necromancer') {
-        p.target.soulMarkTimer = 4.0;
-        if (tierStats.soulGold) p.target.soulGoldBonus = Math.max(p.target.soulGoldBonus, tierStats.soulGold);
-        if (tierStats.soulMarkBonus) p.target.vulnBonus = Math.max(p.target.vulnBonus, tierStats.soulMarkBonus);
+      if (typeId === 'mage') {
+        p.target.arcaneMarkTimer = Math.max(p.target.arcaneMarkTimer, 4.0);
       }
-      const kind = dmg.isExecute ? 'execute' : dmg.isShatter ? 'shatter' : typeId;
-      this._damageEnemy(p.target, dmg.amount, false, kind, dmg.crit, tower, buffs.inOracleAura);
+      this._damageEnemy(
+        p.target,
+        dmg.amount,
+        false,
+        dmg.isShatter ? 'shatter' : typeId,
+        dmg.crit,
+        tower,
+        buffs.inAura,
+        tierStats.armorPierce || 0
+      );
       this._spawnParticles(lastX, lastY, tierStats.color || tower.def.color, 5, 65);
       sfx.hit('normal');
     }
   }
 
-  _damageEnemy(e, rawAmount, trueDamage = false, kind = 'normal', isCrit = false, sourceTower = null, inOracleAura = false) {
+  _damageEnemy(e, rawAmount, trueDamage = false, kind = 'normal', isCrit = false, sourceTower = null, inAura = false, armorPierce = 0) {
     if (!e || e.hp <= 0) return;
     let amount = rawAmount;
     if (!trueDamage) {
       const bonusArmor = this.activeFate?.enemyArmorBonus || 0;
-      const effectiveArmor = Math.max(0, Math.min(0.75, e.armor + bonusArmor - (e.shredTimer > 0 ? e.shredAmount : 0)));
+      const baseArmor = Math.max(0, Math.min(0.75, e.armor + bonusArmor - (e.shredTimer > 0 ? e.shredAmount : 0)));
+      const effectiveArmor = baseArmor * (1 - armorPierce);
       amount *= 1 - effectiveArmor;
     }
-    if (e.soulMarkTimer > 0) amount *= 1.2 + (e.vulnBonus || 0);
-    else if (e.vulnBonus > 0) amount *= 1 + e.vulnBonus;
+    if (e.arcaneMarkTimer > 0) amount *= 1.18 + (e.arcaneBonus || 0);
 
     const finalDmg = Math.max(1, Math.round(amount));
     e.hp -= finalDmg;
     e.hitFlash = 1;
     if (sourceTower) sourceTower.totalDamage += finalDmg;
 
-    // Kahin Kıvılcımı Combo
-    if (isCrit && inOracleAura) {
+    // Şafak Parıltısı Combo
+    if (isCrit && inAura) {
       this.mana = Math.min(this.maxMana, this.mana + 2);
     }
 
@@ -1332,9 +1448,9 @@ export class GameEngine {
       this._addFloatingText(e.x, e.y - 22, `BUZ KIRIMI ${finalDmg}`, '#8ce3ff');
       this._spawnParticles(e.x, e.y, '#8ce3ff', 5, 60);
     } else if (kind === 'execute') {
-      this._addFloatingText(e.x, e.y - 20, `İNFAZ ${finalDmg}`, '#ff6b6b');
+      this._addFloatingText(e.x, e.y - 20, `İNFAZ ${finalDmg}`, '#f0c75e');
     } else if (isCrit) {
-      this._addFloatingText(e.x, e.y - 18, `${finalDmg}!`, '#fae2a8');
+      this._addFloatingText(e.x, e.y - 18, `${finalDmg}!`, '#f0e6d2');
     }
 
     if (e.hp <= 0) {
@@ -1358,44 +1474,26 @@ export class GameEngine {
     if (this.hasRelic('cursed_pact_greed')) goldMult *= 1.25;
     if (this.waveEscalated) goldMult *= 1.35;
 
-    const markBonus = e.soulMarkTimer > 0 ? 2 + (e.soulGoldBonus || 0) : 0;
-    const goldGain = Math.round(e.def.gold * goldMult) + markBonus;
+    const goldGain = Math.round(e.def.gold * goldMult);
     this.gold += goldGain;
     this.mana = Math.min(this.maxMana, this.mana + e.def.mana);
     this.stats.kills += 1;
     this.stats.goldEarned += goldGain;
 
     this._spawnParticles(e.x, e.y, e.def.color, e.def.boss ? 24 : 8, e.def.boss ? 130 : 75);
-    this._addFloatingText(e.x, e.y - 12, `+${goldGain}`, '#e8c374');
+    this._addFloatingText(e.x, e.y - 12, `+${goldGain}`, '#f0c75e');
 
-    // Zehir İmbikçisi Contagion
-    if (e.poisonTimer > 0 && e.poisonContagion) {
-      let spread = 0;
-      for (const other of this.enemies) {
-        if (other.id === e.id || other.hp <= 0) continue;
-        if (Math.hypot(other.x - e.x, other.y - e.y) <= 95) {
-          other.poisonTimer = Math.max(other.poisonTimer, 3.0);
-          other.poisonDps = Math.max(other.poisonDps, e.poisonDps);
-          other.poisonSourceTower = e.poisonSourceTower;
-          spread += 1;
-          if (spread >= 3) break;
-        }
-      }
-    }
-
-    // Veba Patlaması Combo: Poison + Soul Mark
-    if (e.poisonTimer > 0 && e.soulMarkTimer > 0) {
-      const burstR = 85 + (this.hasRelic('plague_censer') ? 35 : 0);
-      const burstDmg = 45 + Math.round(e.maxHp * 0.14);
-      this.rings.push({ x: e.x, y: e.y, r: 8, maxR: burstR, life: 0.4, maxLife: 0.4, color: '#4de3b0' });
-      this._addFloatingText(e.x, e.y - 28, 'VEBA PATLAMASI!', '#4de3b0');
+    // Rün Patlaması Combo: Arcane Mark + (Burn or Shred)
+    if (e.arcaneMarkTimer > 0 && (e.burnTimer > 0 || e.shredTimer > 0)) {
+      const burstR = 85 + (this.hasRelic('runic_catalyst') ? 35 : 0);
+      const burstDmg = 48 + Math.round(e.maxHp * 0.14);
+      this.rings.push({ x: e.x, y: e.y, r: 8, maxR: burstR, life: 0.4, maxLife: 0.4, color: '#c97bff' });
+      this._addFloatingText(e.x, e.y - 28, 'RÜN PATLAMASI!', '#c97bff');
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const other = this.enemies[i];
         if (other.id === e.id || other.hp <= 0) continue;
         if (Math.hypot(other.x - e.x, other.y - e.y) <= burstR) {
-          other.poisonTimer = Math.max(other.poisonTimer, 2.5);
-          other.poisonDps = Math.max(other.poisonDps, e.poisonDps || 18);
-          this._damageEnemy(other, burstDmg, true, 'poison', false, e.poisonSourceTower, false);
+          this._damageEnemy(other, burstDmg, true, 'mage', false, sourceTower, false);
         }
       }
     }

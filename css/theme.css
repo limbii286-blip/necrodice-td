@@ -1,34 +1,34 @@
 /* ==========================================================================
-   NECRODICE: BASTION — GOTHIC CODEX OBSCURA THEME
-   Carved oak wood, forged iron, hammered antique brass & crimson sealing wax
+   RIFTWARD — HEXTECH GOLD & EMERALD RIFT THEME
+   Deep Rift Slate, Hextech Brass, Turquoise Mana & Sunlit Valley Accents
    ========================================================================== */
 
 :root {
-  --df: 'Grenze Gotisch', 'Cinzel', Georgia, serif;
+  --df: 'Cinzel', Georgia, serif;
   --bf: 'EB Garamond', Georgia, serif;
   --cf: 'Cinzel', Georgia, serif;
 
-  --iron-0: #0c0907;
-  --iron-1: #17110d;
-  --iron-2: #241b14;
-  --oak-tint: rgba(24, 16, 11, 0.88);
+  --iron-0: #09121a;
+  --iron-1: #101e2b;
+  --iron-2: #182c3d;
+  --oak-tint: rgba(12, 24, 34, 0.92);
 
-  --brass-dark: #5e4421;
-  --aaa-brass: #b98a44;
-  --aaa-brass-bright: #e8c374;
-  --gold-leaf: #fae2a8;
+  --brass-dark: #4b3e24;
+  --aaa-brass: #c89b3c;
+  --aaa-brass-bright: #e6c678;
+  --gold-leaf: #f0e6d2;
 
-  --wax-deep: #36070a;
-  --wax-mid: #6d1018;
-  --wax-bright: #a61b26;
-  --wax-glow: #d83945;
+  --wax-deep: #0b3a40;
+  --wax-mid: #10606b;
+  --wax-bright: #148594;
+  --wax-glow: #0ac8b9;
 
-  --ivory: #f3e6cc;
-  --vellum: #cbb998;
-  --vellum-dim: #9a886b;
+  --ivory: #f0e6d2;
+  --vellum: #c7bfb0;
+  --vellum-dim: #8a94a0;
 
-  --emerald: #4cc47c;
-  --mana-cyan: #59b6d8;
+  --emerald: #38d97c;
+  --mana-cyan: #0ac8b9;
   --aaa-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M1 17V3.5C1 2.1 2.1 1 3.5 1H17' fill='none' stroke='%23d4a553' stroke-width='1.5'/%3E%3Cpath d='M5 11V5h6' fill='none' stroke='%23d4a553' stroke-opacity='0.55' stroke-width='1'/%3E%3Ccircle cx='3.5' cy='3.5' r='1.4' fill='%23fae2a8'/%3E%3C/svg%3E");
@@ -61,16 +61,14 @@ html, body {
 /* CARVED OAK & BRASS PANEL */
 .carved-panel {
   position: relative;
-  background:
-    linear-gradient(180deg, rgba(20, 14, 10, 0.90), rgba(12, 9, 7, 0.95)),
-    url('../assets/ui/wood_plank.jpg') center / cover;
+  background: linear-gradient(180deg, rgba(16, 30, 43, 0.94), rgba(9, 18, 26, 0.97));
   border: 1.5px solid var(--aaa-brass);
   border-radius: 8px;
   box-shadow:
-    inset 0 1px 0 rgba(250, 226, 168, 0.16),
-    inset 0 0 26px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(240, 230, 210, 0.16),
+    inset 0 0 26px rgba(0, 0, 0, 0.65),
     0 12px 34px rgba(0, 0, 0, 0.85),
-    0 3px 0 #140a04;
+    0 3px 0 #050b10;
 }
 
 .filigree {
@@ -155,9 +153,56 @@ html, body {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 50% 42%, rgba(16, 10, 8, 0.32), rgba(7, 5, 8, 0.92) 78%),
-    url('../assets/ui/menu_gothic.jpg') center / cover no-repeat;
+    radial-gradient(circle at 50% 42%, rgba(9, 18, 26, 0.25), rgba(6, 12, 18, 0.86) 80%),
+    url('../assets/ui/rift_menu_bg.jpg') center / cover no-repeat;
   z-index: 0;
+}
+
+.title-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #183446, #0a1620);
+  border: 2px solid var(--aaa-brass-bright);
+  color: var(--gold-leaf);
+  font-size: 1.7rem;
+  box-shadow: 0 0 20px rgba(10, 200, 185, 0.42);
+}
+
+.merchant-crest {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.7rem;
+  background: radial-gradient(circle, #1c3244, #0c1721);
+  border: 2px solid var(--aaa-brass-bright);
+  color: var(--gold-leaf);
+  flex-shrink: 0;
+}
+
+.end-crest-emblem {
+  font-size: 3.4rem;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.codex-emoji {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  background: rgba(16, 30, 43, 0.9);
+  border: 1.5px solid var(--aaa-brass);
+  flex-shrink: 0;
 }
 
 .title-card {
@@ -299,9 +344,7 @@ html, body {
   justify-content: space-between;
   gap: 10px;
   padding: 6px 12px;
-  background:
-    linear-gradient(180deg, rgba(28, 20, 14, 0.95), rgba(14, 10, 8, 0.97)),
-    url('../assets/ui/wood_plank.jpg') center / cover;
+  background: linear-gradient(180deg, rgba(16, 30, 43, 0.97), rgba(9, 18, 26, 0.99));
   border-bottom: 1.5px solid var(--aaa-brass);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
   z-index: 15;
@@ -666,9 +709,7 @@ html, body {
   min-width: 0;
   max-width: 100%;
   padding: 7px 14px calc(7px + env(safe-area-inset-bottom));
-  background:
-    linear-gradient(180deg, rgba(18, 13, 10, 0.96), rgba(9, 7, 6, 0.99)),
-    url('../assets/ui/wood_plank.jpg') center / cover;
+  background: linear-gradient(180deg, rgba(16, 30, 43, 0.97), rgba(9, 18, 26, 0.99));
   border-top: 1.5px solid var(--aaa-brass);
   z-index: 15;
   flex-shrink: 0;
@@ -694,9 +735,9 @@ html, body {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
-  min-width: 152px;
-  padding: 6px 10px;
+  gap: 7px;
+  min-width: 132px;
+  padding: 5px 9px;
   background: linear-gradient(180deg, #251b14, #140e0a);
   border: 1.5px solid var(--brass-dark);
   border-radius: 6px;

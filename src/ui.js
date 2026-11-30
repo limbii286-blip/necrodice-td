@@ -10,6 +10,7 @@ import {
   getTowerStats,
   getTowerDisplayName,
 } from './data.js';
+import { getTowerIconUrl } from './sprites.js';
 import { sfx } from './audio.js';
 import { metaStore, GRIMOIRE_UPGRADES } from './meta.js';
 
@@ -18,7 +19,7 @@ export class GameUI {
     this.engine = engine;
     this.renderer = renderer;
     this.difficulty = 'normal';
-    this.selectedMapId = 'crimson_vale';
+    this.selectedMapId = 'emerald_rift';
     this.pendingFate = null;
     this.d20AnimId = null;
     this.toastTimer = null;
@@ -194,15 +195,15 @@ export class GameUI {
     this.els.fatePill.addEventListener('click', () => {
       const f = this.engine.activeFate;
       if (f) this.showToast(`${f.title}: ${f.desc}`);
-      else this.showToast('Kader Zarı her 3 dalgada bir (3, 6, 9, 12, 15...) atılır.');
+      else this.showToast('Rün Zarı her 3 dalgada bir (3, 6, 9, 12, 15...) atılır.');
     });
 
     this.els.relicPill.addEventListener('click', () => {
       if (this.engine.relics.length === 0) {
-        this.showToast('Henüz Relik kuşanılmadı. Bozulmuş Tüccar 3, 6, 9, 12. dalgalarda gelir.');
+        this.showToast('Henüz Yadigar kuşanılmadı. Gezgin Tüccar 3, 6, 9, 12. dalgalarda gelir.');
       } else {
         const names = this.engine.relics.map((r) => `${r.icon} ${r.name}`).join(' · ');
-        this.showToast(`Relikler: ${names}`);
+        this.showToast(`Yadigarlar: ${names}`);
       }
     });
 
@@ -401,7 +402,7 @@ export class GameUI {
       this.els.fatePill.className = `fate-pill ${hud.activeFate.kind}`;
     } else {
       this.els.fateNum.textContent = 'D20';
-      this.els.fateName.textContent = 'Kader Dengede';
+      this.els.fateName.textContent = 'Vadi Dengede';
       this.els.fatePill.className = 'fate-pill';
     }
 
@@ -434,7 +435,7 @@ export class GameUI {
         ? `+${15 + ws.wave * 2} Bonus Altın`
         : ws.escalateNextWave
         ? '🔥 Lanetli (+%35 Altın)'
-        : 'Saldırıya Hazır';
+        : 'Savunmaya Hazır';
       this.els.btnWave.disabled = false;
       this.els.btnWave.classList.add('ready-pulse');
     } else {
@@ -474,7 +475,7 @@ export class GameUI {
 
     if (window.innerWidth > 768) {
       const stageRect = this.els.stageWrap.getBoundingClientRect();
-      const popW = 342;
+      const popW = 344;
       const popH = this.els.popover.offsetHeight || 320;
       let left = clientX - stageRect.left + 20;
       let top = clientY - stageRect.top - popH / 2;
@@ -505,9 +506,10 @@ export class GameUI {
         const t = TOWERS[tid];
         const cost = this.engine.getBuildCost(tid);
         const canAfford = this.engine.gold >= cost;
+        const iconUrl = getTowerIconUrl(tid, t, 0, null);
         return `
           <button type="button" class="build-opt" data-build="${t.id}" ${canAfford ? '' : 'disabled'}>
-            <img src="${t.portrait}" alt="${t.name}">
+            <img src="${iconUrl}" alt="${t.name}">
             <span class="build-opt-info">
               <strong>${t.name}</strong>
               <span>✦ ${cost} Altın</span>
@@ -543,19 +545,24 @@ export class GameUI {
       return;
     }
 
-    // Upgrade / Branch / Target / Rally / Sell UI
     const t = pad.tower;
     const stats = getTowerStats(t);
     const effRange = this.engine.getEffectiveTowerRange(t);
     const nextCost = this.engine.getUpgradeCost(t);
     const sellRate = this.engine.metaBonuses?.sellRefundRate || 0.70;
     const sellVal = Math.round(t.totalSpent * sellRate);
+    const iconUrl = getTowerIconUrl(t.typeId, t.def, t.tier, t.branch);
+    const rallyHtml =
+      t.typeId === 'barracks'
+        ? `<button type="button" class="iron-btn" id="btn-rally">⚑ Toplanma</button>`
+        : '';
 
     let upgradeSection = '';
     if (t.tier === 0) {
       upgradeSection = `
         <div class="pop-actions">
           <button type="button" class="wax-cta" id="btn-upg" ${this.engine.gold >= nextCost ? '' : 'disabled'}>Yükselt Sv.2 (✦ ${nextCost})</button>
+          ${rallyHtml}
           <button type="button" class="iron-btn" id="btn-sell">Sat (+${sellVal})</button>
         </div>
       `;
@@ -578,22 +585,29 @@ export class GameUI {
           </button>
         </div>
         <div class="pop-actions">
-          <span></span>
+          ${rallyHtml || '<span></span>'}
           <button type="button" class="iron-btn" id="btn-sell">Sat (+${sellVal})</button>
         </div>
       `;
     } else {
-      const rallyBtn =
-        t.typeId === 'necromancer' && t.branch === 'a'
-          ? `<button type="button" class="wax-cta" id="btn-rally">⚑ Toplanma Noktası</button>`
-          : `<button type="button" class="wax-cta" disabled>Maksimum Evrim</button>`;
       upgradeSection = `
         <div class="pop-actions">
-          ${rallyBtn}
+          ${rallyHtml || `<button type="button" class="wax-cta" disabled>Maksimum Evrim</button>`}
           <button type="button" class="iron-btn" id="btn-sell">Sat (+${sellVal})</button>
         </div>
       `;
     }
+
+    const targetRow =
+      t.typeId !== 'barracks'
+        ? `
+      <div class="target-row">
+        <span>Hedef:</span>
+        <button type="button" class="tgt-btn ${t.targetMode === 'first' ? 'active' : ''}" data-tgt="first">İlk</button>
+        <button type="button" class="tgt-btn ${t.targetMode === 'strong' ? 'active' : ''}" data-tgt="strong">Güçlü</button>
+        <button type="button" class="tgt-btn ${t.targetMode === 'close' ? 'active' : ''}" data-tgt="close">Yakın</button>
+      </div>`
+        : '';
 
     this.els.popoverBody.innerHTML = `
       <div class="pop-head">
@@ -602,7 +616,7 @@ export class GameUI {
       </div>
       ${runeHtml}
       <div class="upgrade-summary">
-        <img src="${t.def.portrait}" alt="${t.def.name}">
+        <img src="${iconUrl}" alt="${t.def.name}">
         <div class="upgrade-stats">
           <div>Hasar: <strong>${stats.damage}</strong> · Menzil: <strong>${effRange}</strong></div>
           <div>Hız: <strong>${stats.rate.toFixed(2)}/sn</strong></div>
@@ -613,12 +627,7 @@ export class GameUI {
           </div>
         </div>
       </div>
-      <div class="target-row">
-        <span>Hedef:</span>
-        <button type="button" class="tgt-btn ${t.targetMode === 'first' ? 'active' : ''}" data-tgt="first">İlk</button>
-        <button type="button" class="tgt-btn ${t.targetMode === 'strong' ? 'active' : ''}" data-tgt="strong">Güçlü</button>
-        <button type="button" class="tgt-btn ${t.targetMode === 'close' ? 'active' : ''}" data-tgt="close">Yakın</button>
-      </div>
+      ${targetRow}
       ${upgradeSection}
     `;
 
@@ -665,11 +674,11 @@ export class GameUI {
 
   showFateRoll(waveNum, roll, fate, isReroll = false) {
     this.pendingFate = fate;
-    this.els.d20Kicker.textContent = `DALGA ${waveNum} · KADER ZARI`;
-    this.els.d20Title.textContent = isReroll ? 'Zar Yeniden Atılıyor...' : 'Kaderin Mühürleniyor...';
+    this.els.d20Kicker.textContent = `DALGA ${waveNum} · RÜN ZARI`;
+    this.els.d20Title.textContent = isReroll ? 'Zar Yeniden Atılıyor...' : 'Vadi Kaderi Belirleniyor...';
     this.els.d20Badge.textContent = '?';
     this.els.d20FateTitle.textContent = 'Zar Atılıyor';
-    this.els.d20FateDesc.textContent = '20 yüzlü kader zarı dönüyor...';
+    this.els.d20FateDesc.textContent = '20 yüzlü rün zarı dönüyor...';
     this.els.btnD20Accept.disabled = true;
     this.els.btnD20Reroll.disabled = true;
     const rCost = this.engine.getFateRerollCost();
@@ -710,7 +719,7 @@ export class GameUI {
       if (p < 1) {
         this.d20AnimId = requestAnimationFrame(step);
       } else {
-        this.els.d20Title.textContent = fate.kind === 'blessing' ? 'Lütuf Mühürlendi!' : 'Lanet Uyandı!';
+        this.els.d20Title.textContent = fate.kind === 'blessing' ? 'Vadi Lütfu!' : 'Akın Uyarısı!';
         this.els.d20Badge.textContent = String(roll);
         this.els.d20FateTitle.textContent = fate.title;
         this.els.d20FateDesc.textContent = fate.desc;
@@ -748,17 +757,17 @@ export class GameUI {
 
   showEndModal(won, stats) {
     this.closePopover();
-    this.els.endCrest.src = won ? 'assets/ui/end_win_crest.png' : 'assets/ui/end_lose_crest.png';
+    this.els.endCrest.textContent = won ? '🏆' : '🛡';
     if (won && stats.starsEarned > 0) {
       this.els.endStars.hidden = false;
       this.els.endStars.textContent = `${'★'.repeat(stats.starsEarned)}${'☆'.repeat(3 - stats.starsEarned)}`;
     } else {
       this.els.endStars.hidden = true;
     }
-    this.els.endTitle.textContent = won ? `Zafer! ${stats.mapName} Kurtuldu` : 'Sığınak Düştü';
+    this.els.endTitle.textContent = won ? `Zafer! ${stats.mapName} Kurtuldu` : 'Nexus Düştü';
     this.els.endSub.textContent = won
-      ? 'Lanetli Kral ve ordusu kapılarda ezildi. İstersen Sonsuz Modda devam et!'
-      : 'Karanlık ordular sığınağı aştı. Grimoire ile güçlenip tekrar dene!';
+      ? 'Hiçlik ordusu Nexus kapılarında ezildi. İstersen Sonsuz Modda devam et!'
+      : 'Düşmanlar Nexus’u aştı. Hextech Grimoire ile güçlenip tekrar dene!';
     this.els.endStats.innerHTML = `
       <div class="end-stat"><span>Ulaşılan Dalga</span><strong>${stats.wave}${stats.isEndless ? ' (∞)' : ` / ${stats.totalWaves}`}</strong></div>
       <div class="end-stat"><span>Yok Edilen Düşman</span><strong>${stats.kills}</strong></div>
@@ -783,9 +792,10 @@ export class GameUI {
       const t = TOWERS[id];
       const bA = t.branches.a;
       const bB = t.branches.b;
+      const iconUrl = getTowerIconUrl(id, t, 0, null);
       return `
         <div class="codex-item">
-          <img src="${t.portrait}" alt="${t.name}">
+          <img src="${iconUrl}" alt="${t.name}">
           <div>
             <h4>${t.name} (✦ ${t.cost})</h4>
             <p>${t.role} — ${t.desc}<br><strong>Sv.3:</strong> ${bA.badge} ${bA.name} / ${bB.badge} ${bB.name}</p>
@@ -818,12 +828,12 @@ export class GameUI {
       )
       .join('');
 
-    const bossItems = ['boss_werewolf', 'boss_vampire', 'boss_cursed_king']
+    const bossItems = ['boss_alpha', 'boss_drake', 'boss_baron']
       .map((id) => {
         const b = ENEMIES[id];
         return `
           <div class="codex-item">
-            <img src="${b.portrait}" alt="${b.name}">
+            <div class="codex-emoji">${b.icon}</div>
             <div>
               <h4>${b.name}</h4>
               <p>${b.desc}</p>
@@ -835,7 +845,7 @@ export class GameUI {
 
     this.els.codexContent.innerHTML = `
       <div>
-        <h3 class="codex-section-title">Kahraman Kuleleri &amp; Sv.3 Evrimleri</h3>
+        <h3 class="codex-section-title">Vadi Kuleleri &amp; Sv.3 Evrimleri</h3>
         <div class="codex-grid">${towerItems}</div>
       </div>
       <div>
@@ -847,14 +857,14 @@ export class GameUI {
         <div class="codex-grid">${runeItems}</div>
       </div>
       <div>
-        <h3 class="codex-section-title">Dalga Boss'ları</h3>
+        <h3 class="codex-section-title">Vadi Boss'ları</h3>
         <div class="codex-grid">${bossItems}</div>
       </div>
       <div>
-        <h3 class="codex-section-title">Kısayollar &amp; D20</h3>
+        <h3 class="codex-section-title">Kısayollar &amp; Rün Zarı</h3>
         <p style="margin:0;color:var(--vellum);font-size:0.9rem;">
-          Her 3 dalgada bir <strong>D20 Kader Zarı</strong> atılır (altınla yeniden atılabilir).
-          Kısayollar: <strong>1-4</strong> Joker Büyüsü, <strong>Boşluk</strong> Duraklat, <strong>F</strong> Hız (1×/2×/3×).
+          Her 3 dalgada bir <strong>Rün Zarı (D20)</strong> atılır (altınla yeniden atılabilir).
+          Kısayollar: <strong>1-4</strong> Sihirdar Büyüsü, <strong>Boşluk</strong> Duraklat, <strong>F</strong> Hız (1×/2×/3×).
         </p>
       </div>
     `;

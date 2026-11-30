@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'necrodice_bastion_meta_v1';
+const STORAGE_KEY = 'riftward_td_meta_v1';
 
 export const GRIMOIRE_UPGRADES = [
   {
@@ -12,7 +12,7 @@ export const GRIMOIRE_UPGRADES = [
   },
   {
     id: 'tower_dmg',
-    name: 'Dövme Demir',
+    name: 'Hextech Alaşımı',
     icon: '⚔',
     maxRank: 3,
     costs: [1, 2, 3],
@@ -21,7 +21,7 @@ export const GRIMOIRE_UPGRADES = [
   },
   {
     id: 'mana_regen',
-    name: 'Ruh Akışı',
+    name: 'Vadi Akışı',
     icon: '◈',
     maxRank: 3,
     costs: [1, 2, 3],
@@ -30,11 +30,11 @@ export const GRIMOIRE_UPGRADES = [
   },
   {
     id: 'gate_hp',
-    name: 'Sığınak Duvarı',
+    name: 'Nexus Kalkanı',
     icon: '🛡',
     maxRank: 3,
     costs: [1, 2, 3],
-    desc: 'Sığınak başlangıç canını artırır (+3 / +6 / +10).',
+    desc: 'Nexus başlangıç canını artırır (+3 / +6 / +10).',
     values: [3, 6, 10],
   },
   {
@@ -80,7 +80,7 @@ class MetaStore {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     } catch {
-      // Ignore storage quota / privacy mode errors
+      // Ignore storage errors
     }
   }
 

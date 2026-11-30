@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Necrodice: Bastion — Kule Savunması</title>
-  <meta name="description" content="Kızıl Vadi, Buzul Kalesi ve Altın Mahzen'i savun. Necrodice evreninde geçen gotik karanlık fantezi kule savunma oyunu.">
-  <meta name="theme-color" content="#0c0907">
+  <title>Riftward — Vadi Savunması</title>
+  <meta name="description" content="Zümrüt Vadi, Buzul Geçidi ve Kızıl Kanyon'u savun. Hextech ve rün büyüsüyle güçlendirilmiş 2.5D kule savunma oyunu.">
+  <meta name="theme-color" content="#0a141d">
   <link rel="icon" type="image/png" href="assets/ui/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Grenze+Gotisch:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/theme.css?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/theme.css?v=3">
 </head>
 <body>
   <!-- TITLE OVERLAY -->
@@ -20,19 +20,17 @@
       <div class="filigree tl"></div><div class="filigree tr"></div>
       <div class="filigree bl"></div><div class="filigree br"></div>
 
-      <div class="title-emblem">
-        <img src="assets/ui/limbi_favicon.png" alt="Necrodice Mührü" width="60" height="60">
-      </div>
-      <p class="title-kicker">NECRODICE EVRENİ</p>
-      <h1 class="title-heading">NECRODICE: BASTION</h1>
-      <p class="title-sub">Karanlık Ordulara Karşı Burçları Savun</p>
+      <div class="title-emblem" aria-hidden="true">⚔</div>
+      <p class="title-kicker">HEXTECH &amp; RÜN SAVUNMASI</p>
+      <h1 class="title-heading">RIFTWARD</h1>
+      <p class="title-sub">Vadiyi Koru · Nexus’u Savun</p>
 
       <div id="map-grid" class="map-grid" role="radiogroup" aria-label="Harita Seçimi"></div>
 
       <div class="difficulty-row" role="radiogroup" aria-label="Zorluk Seçimi">
         <button type="button" class="diff-btn active" data-diff="normal" aria-checked="true">
           <strong>Normal</strong>
-          <span>Klasik Kuşatma</span>
+          <span>Klasik Akın</span>
         </button>
         <button type="button" class="diff-btn" data-diff="cursed" aria-checked="false">
           <strong>Lanetli</strong>
@@ -45,7 +43,7 @@
         <button type="button" id="btn-title-grimoire" class="iron-btn">Grimoire ★ <span id="title-stars">0</span></button>
         <button type="button" id="btn-title-codex" class="iron-btn">Kodeks</button>
       </div>
-      <p class="title-hint">3 Harita · 12 Dallanan Evrim · Bozulmuş Tüccar · D20 Kader Zarı</p>
+      <p class="title-hint">3 Vadi · 12 Dallanan Kule Evrimi · Gezgin Tüccar · Rün Zarı</p>
     </div>
   </section>
 
@@ -54,7 +52,7 @@
     <!-- TOP HUD -->
     <header id="hud">
       <div class="hud-group hud-stats">
-        <div class="stat-pill stat-lives" title="Sığınak Canı">
+        <div class="stat-pill stat-lives" title="Nexus Canı">
           <span class="stat-ico" aria-hidden="true">❤</span>
           <strong id="hud-lives">20</strong>
         </div>
@@ -62,7 +60,7 @@
           <span class="stat-ico" aria-hidden="true">✦</span>
           <strong id="hud-gold">260</strong>
         </div>
-        <div class="stat-pill stat-mana" title="Ruh Manası">
+        <div class="stat-pill stat-mana" title="Vadi Manası">
           <span class="stat-ico" aria-hidden="true">◈</span>
           <strong id="hud-mana">40/100</strong>
         </div>
@@ -73,11 +71,11 @@
       </div>
 
       <div class="hud-center-pills">
-        <button type="button" id="fate-pill" class="fate-pill" title="Aktif D20 Kader Etkisi">
+        <button type="button" id="fate-pill" class="fate-pill" title="Aktif Rün Zarı Etkisi">
           <span class="fate-die" id="fate-num">D20</span>
-          <span class="fate-name" id="fate-name">Kader Dengede</span>
+          <span class="fate-name" id="fate-name">Vadi Dengede</span>
         </button>
-        <button type="button" id="relic-pill" class="relic-pill" title="Kuşanılmış Relikler">
+        <button type="button" id="relic-pill" class="relic-pill" title="Kuşanılmış Yadigarlar">
           <span>🏺</span>
           <strong id="relic-count">0</strong>
         </button>
@@ -95,7 +93,7 @@
     <!-- BATTLEFIELD STAGE -->
     <main id="stage-wrap">
       <div id="wave-preview" class="wave-preview" aria-label="Sonraki Dalga Önizlemesi"></div>
-      <div id="rally-banner" class="rally-banner" hidden>⚑ Yolda İskelet Muhafızlar için Toplanma Noktası seç (İptal: ESC)</div>
+      <div id="rally-banner" class="rally-banner" hidden>⚑ Yolda Muhafızlar için Toplanma Noktası seç (İptal: ESC)</div>
       <canvas id="game-canvas" width="1280" height="720"></canvas>
       <div id="toast-banner" class="toast-banner" aria-live="polite" hidden></div>
 
@@ -109,7 +107,7 @@
 
     <!-- BOTTOM COMMAND DOCK -->
     <footer id="dock">
-      <div id="joker-bar" class="joker-bar" aria-label="Joker Büyü Kartları"></div>
+      <div id="joker-bar" class="joker-bar" aria-label="Sihirdar Büyüleri"></div>
       <div class="wave-cta-wrap">
         <button type="button" id="btn-escalate" class="escalate-btn" title="Lanetli Çağrı: +%20 Düşman Canı, +%35 Altın" aria-pressed="false">
           <span>🔥</span>
@@ -117,26 +115,26 @@
         </button>
         <button type="button" id="btn-wave" class="wax-cta wave-seal">
           <span class="wave-seal-main" id="wave-btn-label">Dalga 1 Başlat</span>
-          <span class="wave-seal-sub" id="wave-btn-sub">Hazır</span>
+          <span class="wave-seal-sub" id="wave-btn-sub">Savunmaya Hazır</span>
         </button>
       </div>
     </footer>
   </div>
 
-  <!-- D20 FATE ROLL MODAL -->
+  <!-- D20 RUNE ROLL MODAL -->
   <div id="d20-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="d20-title">
     <div class="carved-panel modal-card d20-card">
       <div class="filigree tl"></div><div class="filigree tr"></div>
       <div class="filigree bl"></div><div class="filigree br"></div>
-      <p class="modal-kicker" id="d20-wave-kicker">DALGA 3 · KADER ZARI</p>
-      <h2 id="d20-title">Kaderin Mühürleniyor...</h2>
+      <p class="modal-kicker" id="d20-wave-kicker">DALGA 3 · RÜN ZARI</p>
+      <h2 id="d20-title">Vadi Kaderi Belirleniyor...</h2>
       <div class="d20-stage">
         <canvas id="d20-canvas" width="210" height="210"></canvas>
       </div>
       <div class="d20-result-box" id="d20-result-box">
         <div class="d20-badge" id="d20-badge">?</div>
         <h3 id="d20-fate-title">Zar Atılıyor</h3>
-        <p id="d20-fate-desc">Kaderin hükmü bekleniyor...</p>
+        <p id="d20-fate-desc">20 yüzlü rün zarı dönüyor...</p>
       </div>
       <div class="d20-actions">
         <button type="button" id="btn-d20-reroll" class="iron-btn" disabled>🎲 Yeniden At (✦ 40)</button>
@@ -145,16 +143,16 @@
     </div>
   </div>
 
-  <!-- CORRUPTED MERCHANT RELIC DRAFT MODAL -->
+  <!-- WANDERING MERCHANT RELIC DRAFT MODAL -->
   <div id="merchant-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="merchant-title">
     <div class="carved-panel modal-card merchant-card">
       <div class="filigree tl"></div><div class="filigree tr"></div>
       <div class="filigree bl"></div><div class="filigree br"></div>
       <div class="merchant-head">
-        <img src="assets/portraits/corrupted_merchant.jpg" alt="Bozulmuş Tüccar" class="merchant-portrait">
+        <div class="merchant-crest" aria-hidden="true">⚖</div>
         <div>
-          <p class="modal-kicker">DALGA ARASI · RELİK SEÇİMİ</p>
-          <h2 id="merchant-title">Bozulmuş Tüccar</h2>
+          <p class="modal-kicker">DALGA ARASI · YADİGAR SEÇİMİ</p>
+          <h2 id="merchant-title">Gezgin Vadi Tüccarı</h2>
           <p class="merchant-sub">Üç kadim yadigardan birini seç veya altınla yenile.</p>
         </div>
       </div>
@@ -166,15 +164,15 @@
     </div>
   </div>
 
-  <!-- NEKRO-GRIMOIRE MODAL -->
+  <!-- HEXTECH GRIMOIRE MODAL -->
   <div id="grimoire-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="grimoire-heading">
     <div class="carved-panel modal-card grimoire-card">
       <div class="filigree tl"></div><div class="filigree tr"></div>
       <div class="filigree bl"></div><div class="filigree br"></div>
       <div class="modal-header">
         <div>
-          <h2 id="grimoire-heading">Nekro-Grimoire</h2>
-          <p class="grimoire-sub">Haritalardan kazandığın yıldızlarla kalıcı güçler aç.</p>
+          <h2 id="grimoire-heading">Hextech Grimoire</h2>
+          <p class="grimoire-sub">Vadilerden kazandığın yıldızlarla kalıcı güçler aç.</p>
         </div>
         <div class="grimoire-stars-badge">★ <strong id="grimoire-avail">0</strong></div>
       </div>
@@ -192,7 +190,7 @@
       <div class="filigree tl"></div><div class="filigree tr"></div>
       <div class="filigree bl"></div><div class="filigree br"></div>
       <div class="modal-header">
-        <h2 id="codex-heading">Bastion Kodeksi</h2>
+        <h2 id="codex-heading">Riftward Kodeksi</h2>
         <button type="button" id="btn-codex-close" class="hud-btn" aria-label="Kapat">✕</button>
       </div>
       <div id="codex-content" class="codex-scroll"></div>
@@ -204,7 +202,7 @@
     <div class="carved-panel modal-card end-card">
       <div class="filigree tl"></div><div class="filigree tr"></div>
       <div class="filigree bl"></div><div class="filigree br"></div>
-      <img id="end-crest" src="assets/ui/end_win_crest.png" alt="" class="end-crest" width="118" height="118">
+      <div id="end-crest" class="end-crest-emblem" aria-hidden="true">🏆</div>
       <div id="end-stars" class="end-stars" hidden></div>
       <h2 id="end-title">Zafer!</h2>
       <p id="end-subtitle" class="end-sub">Vadi kurtarıldı.</p>
@@ -217,7 +215,7 @@
     </div>
   </div>
 
-  <script src="src/d20_canvas.js?v=2"></script>
-  <script type="module" src="src/main.js?v=2"></script>
+  <script src="src/d20_canvas.js?v=3"></script>
+  <script type="module" src="src/main.js?v=3"></script>
 </body>
 </html>
