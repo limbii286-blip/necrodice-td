@@ -159,43 +159,38 @@ export class GameRenderer {
       }
     }
 
-    // 5. Layered Painterly Trees (Shadow + Trunk + 3 Shaded Canopy Puffs)
+    // 5. Layered Multi-Cluster Painterly Trees
     for (const tr of map.trees) {
       c.fillStyle = 'rgba(4, 10, 8, 0.45)';
       c.beginPath();
-      c.ellipse(tr.x + 8, tr.y + 12, tr.r * 0.95, tr.r * 0.58, 0, 0, Math.PI * 2);
+      c.ellipse(tr.x + 8, tr.y + 13, tr.r * 0.98, tr.r * 0.56, 0, 0, Math.PI * 2);
       c.fill();
 
       // Trunk
       c.fillStyle = '#4a3222';
       c.strokeStyle = '#1f130b';
-      c.lineWidth = 1.6;
-      c.fillRect(tr.x - 5, tr.y - 2, 10, 14);
-      c.strokeRect(tr.x - 5, tr.y - 2, 10, 14);
-
-      // Canopy base
-      c.fillStyle = th.tree2;
-      c.beginPath();
-      c.arc(tr.x, tr.y - 4, tr.r * 0.88, 0, Math.PI * 2);
-      c.fill();
-
-      // Mid canopy
-      c.fillStyle = th.tree1;
-      c.beginPath();
-      c.arc(tr.x - 3, tr.y - 8, tr.r * 0.78, 0, Math.PI * 2);
-      c.fill();
-
-      // Sunlit top puff
-      c.fillStyle = th.tree0;
-      c.beginPath();
-      c.arc(tr.x - 6, tr.y - 12, tr.r * 0.55, 0, Math.PI * 2);
-      c.fill();
-
-      c.strokeStyle = th.tree2;
       c.lineWidth = 1.8;
-      c.beginPath();
-      c.arc(tr.x, tr.y - 4, tr.r * 0.88, 0, Math.PI * 2);
-      c.stroke();
+      c.fillRect(tr.x - 5.5, tr.y - 2, 11, 15);
+      c.strokeRect(tr.x - 5.5, tr.y - 2, 11, 15);
+
+      // Multi-cluster scalloped canopy puffs
+      const puffs = [
+        { ox: -tr.r * 0.36, oy: -4, rad: tr.r * 0.56, col: th.tree2 },
+        { ox: tr.r * 0.36, oy: -4, rad: tr.r * 0.54, col: th.tree2 },
+        { ox: 0, oy: -tr.r * 0.35, rad: tr.r * 0.62, col: th.tree1 },
+        { ox: -tr.r * 0.24, oy: -tr.r * 0.22, rad: tr.r * 0.55, col: th.tree1 },
+        { ox: tr.r * 0.22, oy: -tr.r * 0.20, rad: tr.r * 0.52, col: th.tree1 },
+        { ox: -tr.r * 0.14, oy: -tr.r * 0.36, rad: tr.r * 0.46, col: th.tree0 },
+      ];
+      for (const pf of puffs) {
+        c.fillStyle = pf.col;
+        c.strokeStyle = th.tree2;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(tr.x + pf.ox, tr.y + pf.oy, pf.rad, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
     }
 
     return off;
