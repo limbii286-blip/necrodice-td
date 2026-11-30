@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Necrodice: Bastion — Kule Savunması</title>
+  <meta name="description" content="Kızıl Vadi'yi savun. Necrodice evreninde geçen gotik karanlık fantezi kule savunma oyunu.">
+  <meta name="theme-color" content="#0c0907">
+  <link rel="icon" type="image/png" href="assets/ui/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Grenze+Gotisch:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/theme.css?v=1">
+</head>
+<body>
+  <!-- TITLE OVERLAY -->
+  <section id="title-screen" class="screen-overlay active" aria-label="Ana Menü">
+    <div class="title-backdrop"></div>
+    <div class="title-card carved-panel">
+      <div class="filigree tl"></div><div class="filigree tr"></div>
+      <div class="filigree bl"></div><div class="filigree br"></div>
+
+      <div class="title-emblem">
+        <img src="assets/ui/limbi_favicon.png" alt="Necrodice Mührü" width="68" height="68">
+      </div>
+      <p class="title-kicker">NECRODICE EVRENİ</p>
+      <h1 class="title-heading">NECRODICE: BASTION</h1>
+      <p class="title-sub">Kızıl Vadi'yi Savun</p>
+
+      <div class="difficulty-row" role="radiogroup" aria-label="Zorluk Seçimi">
+        <button type="button" class="diff-btn active" data-diff="normal" aria-checked="true">
+          <strong>Normal</strong>
+          <span>Klasik Kuşatma</span>
+        </button>
+        <button type="button" class="diff-btn" data-diff="cursed" aria-checked="false">
+          <strong>Lanetli</strong>
+          <span>+%25 Can &amp; +%8 Hız</span>
+        </button>
+      </div>
+
+      <div class="title-actions">
+        <button type="button" id="btn-start" class="wax-cta">Savaşa Başla</button>
+        <button type="button" id="btn-title-codex" class="iron-btn">Kodeks</button>
+      </div>
+      <p class="title-hint">11 Kule Yuvası · 15 Dalga · D20 Kader Zarı · 4 Joker Büyüsü</p>
+    </div>
+  </section>
+
+  <!-- MAIN GAME SHELL -->
+  <div id="app" hidden>
+    <!-- TOP HUD -->
+    <header id="hud">
+      <div class="hud-group hud-stats">
+        <div class="stat-pill stat-lives" title="Sığınak Canı">
+          <span class="stat-ico" aria-hidden="true">❤</span>
+          <strong id="hud-lives">20</strong>
+        </div>
+        <div class="stat-pill stat-gold" title="Altın">
+          <span class="stat-ico" aria-hidden="true">✦</span>
+          <strong id="hud-gold">260</strong>
+        </div>
+        <div class="stat-pill stat-mana" title="Ruh Manası">
+          <span class="stat-ico" aria-hidden="true">◈</span>
+          <strong id="hud-mana">40/100</strong>
+        </div>
+        <div class="stat-pill stat-wave" title="Dalga">
+          <span class="stat-lbl">Dalga</span>
+          <strong id="hud-wave">0 / 15</strong>
+        </div>
+      </div>
+
+      <button type="button" id="fate-pill" class="fate-pill" title="Aktif D20 Kader Etkisi">
+        <span class="fate-die" id="fate-num">D20</span>
+        <span class="fate-name" id="fate-name">Kader Bekleniyor</span>
+      </button>
+
+      <div class="hud-group hud-controls">
+        <button type="button" id="btn-speed" class="hud-btn" title="Hız Değiştir (F)">1×</button>
+        <button type="button" id="btn-pause" class="hud-btn" title="Duraklat (Boşluk)">⏸</button>
+        <button type="button" id="btn-mute" class="hud-btn" title="Sesi Aç/Kapat">🔊</button>
+        <button type="button" id="btn-codex" class="hud-btn" title="Kodeks (?)">?</button>
+        <button type="button" id="btn-menu" class="hud-btn" title="Ana Menü">⌂</button>
+      </div>
+    </header>
+
+    <!-- BATTLEFIELD STAGE -->
+    <main id="stage-wrap">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+      <div id="toast-banner" class="toast-banner" aria-live="polite" hidden></div>
+
+      <!-- CONTEXTUAL TOWER BUILD / UPGRADE POPOVER -->
+      <div id="tower-popover" class="carved-panel popover" hidden role="dialog" aria-label="Kule İşlemleri">
+        <div class="filigree tl"></div><div class="filigree tr"></div>
+        <div class="filigree bl"></div><div class="filigree br"></div>
+        <div id="popover-body"></div>
+      </div>
+    </main>
+
+    <!-- BOTTOM COMMAND DOCK -->
+    <footer id="dock">
+      <div id="joker-bar" class="joker-bar" aria-label="Joker Büyü Kartları"></div>
+      <div class="wave-cta-wrap">
+        <button type="button" id="btn-wave" class="wax-cta wave-seal">
+          <span class="wave-seal-main" id="wave-btn-label">Dalga 1 Başlat</span>
+          <span class="wave-seal-sub" id="wave-btn-sub">Hazır</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- D20 FATE ROLL MODAL -->
+  <div id="d20-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="d20-title">
+    <div class="carved-panel modal-card d20-card">
+      <div class="filigree tl"></div><div class="filigree tr"></div>
+      <div class="filigree bl"></div><div class="filigree br"></div>
+      <p class="modal-kicker" id="d20-wave-kicker">DALGA 3 · KADER ZARI</p>
+      <h2 id="d20-title">Kaderin Mühürleniyor...</h2>
+      <div class="d20-stage">
+        <canvas id="d20-canvas" width="220" height="220"></canvas>
+      </div>
+      <div class="d20-result-box" id="d20-result-box">
+        <div class="d20-badge" id="d20-badge">?</div>
+        <h3 id="d20-fate-title">Zar Atılıyor</h3>
+        <p id="d20-fate-desc">Kaderin hükmü bekleniyor...</p>
+      </div>
+      <button type="button" id="btn-d20-accept" class="wax-cta" disabled>Kabul Et</button>
+    </div>
+  </div>
+
+  <!-- CODEX MODAL -->
+  <div id="codex-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="codex-heading">
+    <div class="carved-panel modal-card codex-card">
+      <div class="filigree tl"></div><div class="filigree tr"></div>
+      <div class="filigree bl"></div><div class="filigree br"></div>
+      <div class="modal-header">
+        <h2 id="codex-heading">Kızıl Vadi Kodeksi</h2>
+        <button type="button" id="btn-codex-close" class="hud-btn" aria-label="Kapat">✕</button>
+      </div>
+      <div id="codex-content" class="codex-scroll"></div>
+    </div>
+  </div>
+
+  <!-- END GAME MODAL -->
+  <div id="end-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="end-title">
+    <div class="carved-panel modal-card end-card">
+      <div class="filigree tl"></div><div class="filigree tr"></div>
+      <div class="filigree bl"></div><div class="filigree br"></div>
+      <img id="end-crest" src="assets/ui/end_win_crest.png" alt="" class="end-crest" width="136" height="136">
+      <h2 id="end-title">Zafer!</h2>
+      <p id="end-subtitle" class="end-sub">Kızıl Vadi kurtarıldı.</p>
+      <div id="end-stats" class="end-stats"></div>
+      <div class="end-actions">
+        <button type="button" id="btn-retry" class="wax-cta">Tekrar Oyna</button>
+        <button type="button" id="btn-end-menu" class="iron-btn">Ana Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/d20_canvas.js?v=1"></script>
+  <script type="module" src="src/main.js?v=1"></script>
+</body>
+</html>
