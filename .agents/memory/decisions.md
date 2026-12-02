@@ -8,3 +8,5 @@
 - **Barracks Blocking Rule:** *Muhafız Kışlası* deploys animated blocking soldiers onto the lane immediately at Sv.1 with clickable `⚑ Toplanma` rally points.
 - **Mobile Flex Rule:** Keep `min-width: 0; max-width: 100%;` on `#app`, `#stage-wrap`, `#dock`, and `.joker-bar` so horizontal scrolling never expands the mobile viewport beyond `390px`.
 - **Git Safety:** Never run `git push` automatically; commit locally and let the user push.
+- **Painted Map & Layout Guide Rule:** All 3 battlefields use `1280×720` hand-painted JPGs in `assets/maps/` aligned to `waypoints`/`river`/`bridge` in `src/data.js`, with live Canvas water shimmer, landmarks, and biome particles layered on top.
+- **Playable Champion & Radial UI Rule:** *Aurelia* is a core active defense unit (`Q` / right-click to move, `E` for *Güneş Darbesi*). Desktop (`>768px`) uses the Kingdom Rush radial wheel menu (`#radial-menu`), while mobile (`≤768px`) uses the bottom-sheet popover.

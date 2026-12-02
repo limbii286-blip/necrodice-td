@@ -135,6 +135,31 @@ class SoundManager {
   defeat() {
     this._tone(220, 110, 0.45, 'sawtooth', 0.14, 'def1', 100);
   }
+
+  heroMove() {
+    this._tone(320, 460, 0.08, 'sine', 0.08, 'hmove', 90);
+  }
+
+  heroSkill() {
+    this._tone(480, 180, 0.28, 'sawtooth', 0.16, 'hskill', 200);
+    setTimeout(() => this._tone(660, 990, 0.18, 'triangle', 0.11, 'hskill2', 50), 40);
+  }
+
+  levelUp() {
+    this._tone(523, 784, 0.2, 'triangle', 0.15, 'lvl1', 200);
+    setTimeout(() => this._tone(784, 1046, 0.26, 'sine', 0.14, 'lvl2', 50), 90);
+  }
+
+  combo() {
+    this._tone(620, 930, 0.12, 'sine', 0.09, 'combo', 140);
+  }
+
+  shoot(typeId) {
+    if (typeId === 'archer') this._tone(480, 260, 0.045, 'triangle', 0.035, 'sh_a', 95);
+    else if (typeId === 'mage') this._tone(720, 420, 0.06, 'sine', 0.035, 'sh_m', 110);
+    else if (typeId === 'frost') this._tone(980, 620, 0.06, 'sine', 0.03, 'sh_f', 130);
+    else if (typeId === 'artillery') this._tone(140, 65, 0.11, 'sawtooth', 0.06, 'sh_art', 160);
+  }
 }
 
 export const sfx = new SoundManager();

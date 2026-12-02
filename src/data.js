@@ -44,6 +44,7 @@ export const MAPS = {
     id: 'emerald_rift',
     name: 'Zümrüt Vadi',
     subtitle: 'Güneşli Sihirdar Vadisi',
+    bgImage: 'assets/maps/emerald_rift.jpg',
     portal: { x: 26, y: 210 },
     sanctuary: { x: 1225, y: 550 },
     river: [
@@ -167,13 +168,15 @@ export const MAPS = {
     id: 'frost_pass',
     name: 'Buzul Geçidi',
     subtitle: 'Freljord Donmuş Vadisi',
+    bgImage: 'assets/maps/frost_pass.jpg',
     portal: { x: 26, y: 520 },
     sanctuary: { x: 1225, y: 155 },
     river: [
       { x: 425, y: -20 },
       { x: 432, y: 160 },
-      { x: 420, y: 380 },
-      { x: 435, y: 740 },
+      { x: 424, y: 380 },
+      { x: 455, y: 555 },
+      { x: 540, y: 740 },
     ],
     bridge: { x: 432, y: 160, w: 68, h: 72 },
     theme: {
@@ -269,6 +272,7 @@ export const MAPS = {
     id: 'crimson_canyon',
     name: 'Kızıl Kanyon',
     subtitle: 'Noxus Ateş Geçidi',
+    bgImage: 'assets/maps/crimson_canyon.jpg',
     portal: { x: 26, y: 165 },
     sanctuary: { x: 375, y: 455 },
     river: [
@@ -1037,3 +1041,31 @@ export function resolveFateFromRoll(roll) {
     waveClearBonus: 75,
   };
 }
+
+export const HERO_DEF = {
+  id: 'aurelia',
+  name: 'Aurelia',
+  title: 'Vadi Muhafızı',
+  hp: 420,
+  hpPerLevel: 70,
+  damage: 34,
+  dmgPerLevel: 8,
+  armor: 0.25,
+  moveSpeed: 165,
+  attackRate: 1.15,
+  blockCount: 2,
+  regenRate: 26,
+  respawnTime: 14,
+  maxLevel: 10,
+  xpCurve: [0, 80, 180, 310, 470, 660, 890, 1160, 1480, 1850],
+  skill: {
+    id: 'solar_cleave',
+    name: 'Güneş Darbesi',
+    cooldown: 16,
+    radius: 105,
+    damage: 145,
+    dmgPerLevel: 28,
+    stunDur: 1.6,
+    desc: 'Alandaki düşmanlara yüksek hasar verir ve 1.6 sn sersemletir.',
+  },
+};

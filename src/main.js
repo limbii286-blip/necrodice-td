@@ -37,12 +37,26 @@ canvas.addEventListener('pointerleave', () => {
   renderer.hoverWorld = null;
 });
 
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (engine.phase !== 'playing') return;
+  const pt = toWorldCoords(e.clientX, e.clientY);
+  ui.closePopover();
+  engine.moveHeroTo(pt.x, pt.y);
+});
+
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.button === 2) return;
   sfx.unlock();
   if (engine.phase !== 'playing') return;
 
   const pt = toWorldCoords(e.clientX, e.clientY);
   renderer.hoverWorld = pt;
+
+  if (engine.heroCommandMode) {
+    engine.moveHeroTo(pt.x, pt.y);
+    return;
+  }
 
   if (engine.rallyingTowerId) {
     engine.setRallyPoint(engine.rallyingTowerId, pt.x, pt.y);
@@ -53,6 +67,23 @@ canvas.addEventListener('pointerdown', (e) => {
   if (engine.armedCardId) {
     engine.castJokerAt(pt.x, pt.y);
     ui._refreshJokerBar();
+    return;
+  }
+
+  // On-map Portal Wave Call Crest
+  if (engine.canCallNextWave()) {
+    const crest = engine.getPortalWaveCrestPos();
+    if (Math.hypot(pt.x - crest.x, pt.y - crest.y) <= 24) {
+      ui.closePopover();
+      engine.callNextWave();
+      return;
+    }
+  }
+
+  // Clicking Hero directly toggles Hero Move Command Mode
+  if (engine.hero?.alive && Math.hypot(pt.x - engine.hero.x, pt.y - engine.hero.y) <= 26) {
+    ui.closePopover();
+    engine.selectHero();
     return;
   }
 

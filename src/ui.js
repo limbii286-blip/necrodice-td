@@ -7,12 +7,21 @@ import {
   ENEMIES,
   JOKER_CARDS,
   COMBOS,
+  HERO_DEF,
   getTowerStats,
   getTowerDisplayName,
 } from './data.js';
-import { getTowerIconUrl } from './sprites.js';
+import { getTowerIconUrl, getEnemyIconUrl, getHeroIconUrl } from './sprites.js';
+import { ICONS } from './icons.js';
 import { sfx } from './audio.js';
 import { metaStore, GRIMOIRE_UPGRADES } from './meta.js';
+
+const SPELL_ICONS = {
+  comet: ICONS.comet,
+  glacial: ICONS.glacial,
+  overdrive: ICONS.overdrive,
+  smite: ICONS.smite,
+};
 
 export class GameUI {
   constructor(engine, renderer) {
@@ -32,11 +41,19 @@ export class GameUI {
       stageWrap: document.getElementById('stage-wrap'),
       canvas: document.getElementById('game-canvas'),
       wavePreview: document.getElementById('wave-preview'),
+      bossBar: document.getElementById('boss-bar'),
+      bossPortrait: document.getElementById('boss-portrait'),
+      bossName: document.getElementById('boss-name'),
+      bossHpText: document.getElementById('boss-hp-text'),
+      bossHpFill: document.getElementById('boss-hp-fill'),
+      bossDesc: document.getElementById('boss-desc'),
       rallyBanner: document.getElementById('rally-banner'),
+      heroBanner: document.getElementById('hero-banner'),
       toast: document.getElementById('toast-banner'),
       hudLives: document.getElementById('hud-lives'),
       hudGold: document.getElementById('hud-gold'),
       hudMana: document.getElementById('hud-mana'),
+      manaBarFill: document.getElementById('mana-bar-fill'),
       hudWave: document.getElementById('hud-wave'),
       fatePill: document.getElementById('fate-pill'),
       fateNum: document.getElementById('fate-num'),
@@ -48,8 +65,20 @@ export class GameUI {
       btnMute: document.getElementById('btn-mute'),
       btnCodex: document.getElementById('btn-codex'),
       btnMenu: document.getElementById('btn-menu'),
+      radialMenu: document.getElementById('radial-menu'),
+      radialNodes: document.getElementById('radial-nodes'),
+      radialTooltip: document.getElementById('radial-tooltip'),
       popover: document.getElementById('tower-popover'),
       popoverBody: document.getElementById('popover-body'),
+      heroPortrait: document.getElementById('hero-portrait'),
+      heroLvl: document.getElementById('hero-lvl'),
+      heroHpNum: document.getElementById('hero-hp-num'),
+      heroHpFill: document.getElementById('hero-hp-fill'),
+      heroXpFill: document.getElementById('hero-xp-fill'),
+      btnHeroMove: document.getElementById('btn-hero-move'),
+      btnHeroSkill: document.getElementById('btn-hero-skill'),
+      heroSkillSweep: document.getElementById('hero-skill-sweep'),
+      heroSkillCd: document.getElementById('hero-skill-cd'),
       jokerBar: document.getElementById('joker-bar'),
       btnEscalate: document.getElementById('btn-escalate'),
       btnWave: document.getElementById('btn-wave'),
@@ -87,11 +116,38 @@ export class GameUI {
       btnEndMenu: document.getElementById('btn-end-menu'),
     };
 
+    this._injectIcons();
     this._bindEvents();
     this._renderMapGrid();
     this._renderJokerBar();
     this._renderCodex();
     this._renderGrimoire();
+  }
+
+  _injectIcons() {
+    const set = (id, html) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    };
+    set('title-crest', ICONS.shield);
+    set('ico-title-star', ICONS.star);
+    set('ico-lives', ICONS.heart);
+    set('ico-gold', ICONS.coin);
+    set('ico-mana', ICONS.mana);
+    set('ico-wave', ICONS.wave);
+    set('ico-relic', ICONS.relic);
+    set('ico-hero-move', ICONS.rally);
+    set('ico-hero-skill', ICONS.cleave);
+    set('ico-escalate', ICONS.flame);
+    set('ico-merchant', ICONS.scales);
+    set('ico-grim-star', ICONS.star);
+
+    this.els.btnPause.innerHTML = ICONS.pause;
+    this.els.btnMute.innerHTML = ICONS.soundOn;
+    this.els.btnCodex.innerHTML = ICONS.codex;
+    this.els.btnMenu.innerHTML = ICONS.home;
+    this.els.btnCodexClose.innerHTML = ICONS.close;
+    this.els.heroPortrait.src = getHeroIconUrl();
   }
 
   _bindEvents() {
@@ -113,6 +169,7 @@ export class GameUI {
       sfx.click();
       this.els.titleScreen.hidden = true;
       this.els.app.hidden = false;
+      this.els.app.dataset.biome = this.selectedMapId;
       this.closePopover();
       this.engine.startGame(this.difficulty, this.selectedMapId);
     });
@@ -165,7 +222,7 @@ export class GameUI {
 
     this.els.btnMute.addEventListener('click', () => {
       const muted = sfx.toggleMute();
-      this.els.btnMute.textContent = muted ? '🔇' : '🔊';
+      this.els.btnMute.innerHTML = muted ? ICONS.soundOff : ICONS.soundOn;
       this.els.btnMute.classList.toggle('active', muted);
     });
 
@@ -179,6 +236,18 @@ export class GameUI {
       this.els.titleScreen.hidden = false;
       this._renderMapGrid();
       this.engine.reset(this.difficulty, this.selectedMapId);
+    });
+
+    this.els.btnHeroMove.addEventListener('click', () => {
+      sfx.unlock();
+      this.closePopover();
+      this.engine.selectHero();
+    });
+
+    this.els.btnHeroSkill.addEventListener('click', () => {
+      sfx.unlock();
+      this.closePopover();
+      this.engine.castHeroSkill();
     });
 
     this.els.btnEscalate.addEventListener('click', () => {
@@ -255,10 +324,13 @@ export class GameUI {
 
     window.addEventListener('keydown', (e) => {
       if (this.els.app.hidden) return;
+      const k = e.key.toLowerCase();
       if (e.key === 'Escape') {
         this.engine.armedCardId = null;
         this.engine.rallyingTowerId = null;
+        this.engine.cancelHeroCommand();
         this.els.rallyBanner.hidden = true;
+        this.els.heroBanner.hidden = true;
         this.closePopover();
         this.els.codexModal.hidden = true;
         this._refreshJokerBar();
@@ -270,8 +342,14 @@ export class GameUI {
       ) {
         e.preventDefault();
         this.engine.togglePause();
-      } else if (e.key.toLowerCase() === 'f') {
+      } else if (k === 'f') {
         this.engine.toggleSpeed();
+      } else if (k === 'q') {
+        this.closePopover();
+        this.engine.selectHero();
+      } else if (k === 'e') {
+        this.closePopover();
+        this.engine.castHeroSkill();
       } else if (['1', '2', '3', '4'].includes(e.key)) {
         const card = JOKER_CARDS[Number(e.key) - 1];
         if (card) {
@@ -292,9 +370,14 @@ export class GameUI {
       const active = this.selectedMapId === id;
       return `
         <button type="button" class="map-card ${active ? 'active' : ''}" data-map="${id}" aria-checked="${active}">
-          <strong>${m.name}</strong>
-          <span>${m.subtitle}</span>
-          <span class="map-stars">${starStr}${bestEnd > 15 ? ` · D${bestEnd}` : ''}</span>
+          <img class="map-thumb" src="${m.bgImage}" alt="${m.name}">
+          <div class="map-card-body">
+            <div class="map-card-top">
+              <strong>${m.name}</strong>
+              <span class="map-stars">${starStr}${bestEnd > 15 ? ` · D${bestEnd}` : ''}</span>
+            </div>
+            <span>${m.subtitle}</span>
+          </div>
         </button>
       `;
     }).join('');
@@ -328,7 +411,7 @@ export class GameUI {
             ${
               isMax
                 ? `<button type="button" class="iron-btn" disabled>Tam</button>`
-                : `<button type="button" class="wax-cta" data-grim="${u.id}" ${avail >= cost ? '' : 'disabled'}>★ ${cost}</button>`
+                : `<button type="button" class="hex-cta" data-grim="${u.id}" ${avail >= cost ? '' : 'disabled'}>★ ${cost}</button>`
             }
           </div>
         </div>
@@ -357,10 +440,10 @@ export class GameUI {
       btn.title = card.desc;
       btn.innerHTML = `
         <span class="joker-key">${card.key}</span>
-        <span class="joker-icon">${card.icon}</span>
+        <span class="joker-icon">${SPELL_ICONS[card.id] || card.icon}<span class="cmd-cd-sweep"></span></span>
         <span class="joker-meta">
           <strong>${card.name}</strong>
-          <span class="joker-sub">◈ ${card.cost} Mana</span>
+          <span class="joker-sub">${card.cost} Mana</span>
         </span>
       `;
       btn.addEventListener('click', () => {
@@ -380,12 +463,18 @@ export class GameUI {
       const id = btn.dataset.cardId;
       const card = JOKER_CARDS.find((c) => c.id === id);
       const cost = this.engine.getCardCost(card);
-      const cd = Math.ceil(cds[id] || 0);
+      const rawCd = cds[id] || 0;
+      const cd = Math.ceil(rawCd);
       const sub = btn.querySelector('.joker-sub');
+      const sweep = btn.querySelector('.cmd-cd-sweep');
       const isArmed = this.engine.armedCardId === id;
       btn.classList.toggle('armed', isArmed);
       btn.disabled = cd > 0 || mana < cost || this.engine.phase !== 'playing';
-      sub.textContent = cd > 0 ? `Bekleme: ${cd}s` : `◈ ${cost} Mana`;
+      sub.textContent = cd > 0 ? `${cd}s` : `${cost} Mana`;
+      if (sweep) {
+        const pct = rawCd > 0 ? Math.min(100, (rawCd / card.cooldown) * 100) : 0;
+        sweep.style.background = pct > 0 ? `conic-gradient(rgba(6,16,24,0.78) ${pct}%, transparent 0)` : 'none';
+      }
     });
   }
 
@@ -393,6 +482,7 @@ export class GameUI {
     this.els.hudLives.textContent = hud.lives;
     this.els.hudGold.textContent = hud.gold;
     this.els.hudMana.textContent = `${hud.mana}/${hud.maxMana}`;
+    this.els.manaBarFill.style.width = `${Math.min(100, (hud.mana / hud.maxMana) * 100)}%`;
     this.els.hudWave.textContent = hud.isEndless ? `${hud.wave} (∞)` : `${hud.wave} / ${hud.totalWaves}`;
     this.els.relicCount.textContent = String(hud.relics?.length || 0);
 
@@ -406,16 +496,54 @@ export class GameUI {
       this.els.fatePill.className = 'fate-pill';
     }
 
+    // Hero HUD
+    if (hud.hero) {
+      const h = hud.hero;
+      this.els.heroLvl.textContent = `Sv.${h.level}`;
+      this.els.heroHpNum.textContent = h.alive ? `${h.hp}/${h.maxHp}` : `${Math.ceil(h.respawnTimer)}s`;
+      this.els.heroHpFill.style.width = `${h.alive ? Math.max(0, (h.hp / h.maxHp) * 100) : 0}%`;
+      this.els.heroXpFill.style.width = h.maxLevel ? '100%' : `${Math.min(100, (h.xp / h.xpNeeded) * 100)}%`;
+      this.els.btnHeroMove.disabled = !h.alive || this.engine.phase !== 'playing';
+      this.els.btnHeroMove.classList.toggle('active', !!h.commandMode);
+      this.els.heroBanner.hidden = !h.commandMode;
+
+      const cdPct = h.skillCd > 0 ? Math.min(100, (h.skillCd / h.skillMaxCd) * 100) : 0;
+      this.els.heroSkillSweep.style.background = cdPct > 0 ? `conic-gradient(rgba(6,16,24,0.78) ${cdPct}%, transparent 0)` : 'none';
+      this.els.btnHeroSkill.disabled = !h.alive || h.skillCd > 0 || this.engine.phase !== 'playing';
+      if (h.skillCd > 0) {
+        this.els.heroSkillCd.hidden = false;
+        this.els.heroSkillCd.textContent = `${Math.ceil(h.skillCd)}s`;
+      } else {
+        this.els.heroSkillCd.hidden = true;
+      }
+    }
+
+    // Epic Boss Health Bar
+    if (hud.activeBoss) {
+      const b = hud.activeBoss;
+      this.els.bossBar.hidden = false;
+      this.els.bossPortrait.src = getEnemyIconUrl(b.typeId);
+      this.els.bossName.textContent = b.name;
+      this.els.bossHpText.textContent = `${b.hp} / ${b.maxHp}`;
+      this.els.bossHpFill.style.width = `${Math.max(0, (b.hp / b.maxHp) * 100)}%`;
+      this.els.bossDesc.textContent = b.desc;
+    } else {
+      this.els.bossBar.hidden = true;
+    }
+
     this._refreshJokerBar();
     if (!this.els.popover.hidden && this.engine.selectedPadId !== null) {
       this._renderPopoverContent(this.engine.selectedPadId);
+    }
+    if (!this.els.radialMenu.hidden && this.engine.selectedPadId !== null) {
+      this._renderRadialMenu(this.engine.selectedPadId);
     }
   }
 
   updateWaveState(ws) {
     this.els.btnSpeed.textContent = `${ws.speed}×`;
     this.els.btnSpeed.classList.toggle('active', ws.speed > 1);
-    this.els.btnPause.textContent = ws.phase === 'paused' ? '▶' : '⏸';
+    this.els.btnPause.innerHTML = ws.phase === 'paused' ? ICONS.play : ICONS.pause;
     this.els.btnPause.classList.toggle('active', ws.phase === 'paused');
 
     this.els.btnEscalate.classList.toggle('active', !!ws.escalateNextWave);
@@ -434,7 +562,7 @@ export class GameUI {
       this.els.waveBtnSub.textContent = early
         ? `+${15 + ws.wave * 2} Bonus Altın`
         : ws.escalateNextWave
-        ? '🔥 Lanetli (+%35 Altın)'
+        ? 'Lanetli (+%35 Altın)'
         : 'Savunmaya Hazır';
       this.els.btnWave.disabled = false;
       this.els.btnWave.classList.add('ready-pulse');
@@ -456,7 +584,7 @@ export class GameUI {
     }
     this.els.wavePreview.hidden = false;
     const items = preview.groups
-      .map((g) => `<span class="wp-item">${g.icon} ${g.count}× ${g.name}</span>`)
+      .map((g) => `<span class="wp-item"><img class="wp-ico" src="${getEnemyIconUrl(g.typeId)}" alt="">${g.count}× ${g.name}</span>`)
       .join(' · ');
     const tags = [
       preview.isBoss ? `<span class="wp-tag">BOSS</span>` : '',
@@ -470,27 +598,213 @@ export class GameUI {
   openPadPopover(padId, clientX, clientY) {
     this.engine.selectedPadId = padId;
     this.renderer.previewTowerId = null;
-    this._renderPopoverContent(padId);
-    this.els.popover.hidden = false;
 
     if (window.innerWidth > 768) {
-      const stageRect = this.els.stageWrap.getBoundingClientRect();
-      const popW = 344;
-      const popH = this.els.popover.offsetHeight || 320;
-      let left = clientX - stageRect.left + 20;
-      let top = clientY - stageRect.top - popH / 2;
-      if (left + popW > stageRect.width - 10) left = clientX - stageRect.left - popW - 20;
-      left = Math.max(10, Math.min(left, stageRect.width - popW - 10));
-      top = Math.max(10, Math.min(top, stageRect.height - popH - 10));
-      this.els.popover.style.left = `${left}px`;
-      this.els.popover.style.top = `${top}px`;
+      this.els.popover.hidden = true;
+      this._positionRadialMenu(padId);
+      this._renderRadialMenu(padId);
+      this.els.radialMenu.hidden = false;
+      return;
     }
+
+    this.els.radialMenu.hidden = true;
+    this._renderPopoverContent(padId);
+    this.els.popover.hidden = false;
+  }
+
+  _positionRadialMenu(padId) {
+    const pad = this.engine.pads.find((p) => p.id === padId);
+    if (!pad) return;
+    const stageRect = this.els.stageWrap.getBoundingClientRect();
+    const canvasRect = this.els.canvas.getBoundingClientRect();
+    const sx = (pad.x / 1280) * canvasRect.width + (canvasRect.left - stageRect.left);
+    const sy = (pad.y / 720) * canvasRect.height + (canvasRect.top - stageRect.top);
+    const cx = Math.max(135, Math.min(stageRect.width - 135, sx));
+    const cy = Math.max(120, Math.min(stageRect.height - 205, sy));
+    this.els.radialMenu.style.left = `${cx}px`;
+    this.els.radialMenu.style.top = `${cy}px`;
+  }
+
+  _renderRadialMenu(padId) {
+    const pad = this.engine.pads.find((p) => p.id === padId);
+    if (!pad) return;
+    const rune = pad.rune ? RUNES[pad.rune] : null;
+    const nodes = [];
+    const R = 82;
+
+    if (!pad.tower) {
+      TOWER_ORDER.forEach((tid, idx) => {
+        const t = TOWERS[tid];
+        const cost = this.engine.getBuildCost(tid);
+        const can = this.engine.gold >= cost;
+        const ang = (-90 + idx * 60) * (Math.PI / 180);
+        nodes.push({
+          x: Math.cos(ang) * R,
+          y: Math.sin(ang) * R,
+          html: `<img src="${getTowerIconUrl(tid)}" alt="${t.name}"><span class="node-badge">${cost}</span>`,
+          disabled: !can,
+          cls: '',
+          previewId: tid,
+          tipTitle: t.name,
+          tipMeta: `${t.role} · ${cost} Altın${rune ? ` · ${rune.short}` : ''}`,
+          tipDesc: t.desc,
+          onClick: () => {
+            if (this.engine.buildTower(padId, tid)) this.closePopover();
+          },
+        });
+      });
+
+      this._showRadialTooltip(
+        rune ? `${rune.name}` : 'Kule Yuvası',
+        rune ? rune.short : '6 Kule Türünden Birini Seç',
+        'Önizlemek için kulenin üzerine gel.'
+      );
+    } else {
+      const t = pad.tower;
+      const stats = getTowerStats(t);
+      const nextCost = this.engine.getUpgradeCost(t);
+      const sellRate = this.engine.metaBonuses?.sellRefundRate || 0.70;
+      const sellVal = Math.round(t.totalSpent * sellRate);
+      const tgtLabels = { first: 'İlk', strong: 'Güçlü', close: 'Yakın' };
+      const tgtCycle = { first: 'strong', strong: 'close', close: 'first' };
+
+      if (t.tier === 0) {
+        nodes.push({
+          x: 0,
+          y: -R,
+          html: `<span class="node-ico">${ICONS.upgrade}</span><span class="node-badge">${nextCost}</span>`,
+          disabled: this.engine.gold < nextCost,
+          cls: '',
+          tipTitle: 'Seviye 2 Yükseltme',
+          tipMeta: `${nextCost} Altın`,
+          tipDesc: 'Hasar, menzil ve saldırı hızını artırır.',
+          onClick: () => {
+            if (this.engine.upgradeTower(t.id)) this._renderRadialMenu(padId);
+          },
+        });
+      } else if (t.tier === 1) {
+        const bA = t.def.branches.a;
+        const bB = t.def.branches.b;
+        const can = this.engine.gold >= nextCost;
+        nodes.push({
+          x: -54,
+          y: -64,
+          html: `<span class="node-ico">${bA.badge}</span><span class="node-badge">${nextCost}</span>`,
+          disabled: !can,
+          cls: 'branch-node',
+          tipTitle: bA.name,
+          tipMeta: `Sv.3 · Hasar ${bA.damage} · Menzil ${bA.range}`,
+          tipDesc: bA.desc,
+          onClick: () => {
+            if (this.engine.upgradeTower(t.id, 'a')) this._renderRadialMenu(padId);
+          },
+        });
+        nodes.push({
+          x: 54,
+          y: -64,
+          html: `<span class="node-ico">${bB.badge}</span><span class="node-badge">${nextCost}</span>`,
+          disabled: !can,
+          cls: 'branch-node',
+          tipTitle: bB.name,
+          tipMeta: `Sv.3 · Hasar ${bB.damage} · Menzil ${bB.range}`,
+          tipDesc: bB.desc,
+          onClick: () => {
+            if (this.engine.upgradeTower(t.id, 'b')) this._renderRadialMenu(padId);
+          },
+        });
+      }
+
+      if (t.typeId === 'barracks') {
+        nodes.push({
+          x: -R,
+          y: 0,
+          html: `<span class="node-ico">${ICONS.rally}</span><span class="node-badge">Toplan</span>`,
+          disabled: false,
+          cls: '',
+          tipTitle: 'Toplanma Noktası',
+          tipMeta: 'Muhafızları Yönlendir',
+          tipDesc: 'Yolda yeni bir savunma noktası seç.',
+          onClick: () => {
+            if (this.engine.startRallyMode(t.id)) {
+              this.els.rallyBanner.hidden = false;
+              this.closePopover();
+            }
+          },
+        });
+      } else {
+        nodes.push({
+          x: -R,
+          y: 0,
+          html: `<span class="node-ico">${ICONS.target}</span><span class="node-badge">${tgtLabels[t.targetMode]}</span>`,
+          disabled: false,
+          cls: '',
+          tipTitle: `Hedef: ${tgtLabels[t.targetMode]}`,
+          tipMeta: 'Değiştirmek için tıkla',
+          tipDesc: 'İlk / En Güçlü / En Yakın arasında geçer.',
+          onClick: () => {
+            this.engine.setTowerTargetMode(t.id, tgtCycle[t.targetMode]);
+            this._renderRadialMenu(padId);
+          },
+        });
+      }
+
+      nodes.push({
+        x: 0,
+        y: R,
+        html: `<span class="node-ico">${ICONS.sell}</span><span class="node-badge">+${sellVal}</span>`,
+        disabled: false,
+        cls: 'sell-node',
+        tipTitle: 'Kuleyi Sat',
+        tipMeta: `+${sellVal} Altın İade`,
+        tipDesc: 'Yuvayı boşaltır.',
+        onClick: () => {
+          this.engine.sellTower(t.id);
+          this.closePopover();
+        },
+      });
+
+      this._showRadialTooltip(
+        getTowerDisplayName(t),
+        `Hasar ${stats.damage} · Menzil ${this.engine.getEffectiveTowerRange(t)} · ${stats.rate.toFixed(1)}/sn`,
+        `Toplam Hasar: ${Math.round(t.totalDamage)} · Leş: ${t.kills}`
+      );
+    }
+
+    this.els.radialNodes.innerHTML = '';
+    for (const nd of nodes) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `radial-node ${nd.cls}`;
+      btn.style.left = `${nd.x}px`;
+      btn.style.top = `${nd.y}px`;
+      btn.disabled = nd.disabled;
+      btn.innerHTML = nd.html;
+      btn.addEventListener('mouseenter', () => {
+        if (nd.previewId) this.renderer.previewTowerId = nd.previewId;
+        this._showRadialTooltip(nd.tipTitle, nd.tipMeta, nd.tipDesc);
+      });
+      btn.addEventListener('mouseleave', () => {
+        if (nd.previewId) this.renderer.previewTowerId = null;
+      });
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        nd.onClick();
+      });
+      this.els.radialNodes.appendChild(btn);
+    }
+  }
+
+  _showRadialTooltip(title, meta, desc) {
+    this.els.radialTooltip.hidden = false;
+    this.els.radialTooltip.innerHTML = `<strong>${title}</strong><span>${meta}</span><small>${desc}</small>`;
   }
 
   closePopover() {
     this.engine.selectedPadId = null;
     this.renderer.previewTowerId = null;
     this.els.popover.hidden = true;
+    this.els.radialMenu.hidden = true;
+    this.els.radialTooltip.hidden = true;
   }
 
   _renderPopoverContent(padId) {
@@ -506,13 +820,12 @@ export class GameUI {
         const t = TOWERS[tid];
         const cost = this.engine.getBuildCost(tid);
         const canAfford = this.engine.gold >= cost;
-        const iconUrl = getTowerIconUrl(tid, t, 0, null);
         return `
           <button type="button" class="build-opt" data-build="${t.id}" ${canAfford ? '' : 'disabled'}>
-            <img src="${iconUrl}" alt="${t.name}">
+            <img src="${getTowerIconUrl(tid)}" alt="${t.name}">
             <span class="build-opt-info">
               <strong>${t.name}</strong>
-              <span>✦ ${cost} Altın</span>
+              <span>${cost} Altın</span>
               <small>${t.role}</small>
             </span>
           </button>
@@ -530,12 +843,6 @@ export class GameUI {
 
       this.els.popoverBody.querySelector('#pop-close-btn').addEventListener('click', () => this.closePopover());
       this.els.popoverBody.querySelectorAll('[data-build]').forEach((btn) => {
-        btn.addEventListener('mouseenter', () => {
-          this.renderer.previewTowerId = btn.dataset.build;
-        });
-        btn.addEventListener('mouseleave', () => {
-          this.renderer.previewTowerId = null;
-        });
         btn.addEventListener('click', () => {
           if (this.engine.buildTower(padId, btn.dataset.build)) {
             this.closePopover();
@@ -551,17 +858,16 @@ export class GameUI {
     const nextCost = this.engine.getUpgradeCost(t);
     const sellRate = this.engine.metaBonuses?.sellRefundRate || 0.70;
     const sellVal = Math.round(t.totalSpent * sellRate);
-    const iconUrl = getTowerIconUrl(t.typeId, t.def, t.tier, t.branch);
     const rallyHtml =
       t.typeId === 'barracks'
-        ? `<button type="button" class="iron-btn" id="btn-rally">⚑ Toplanma</button>`
+        ? `<button type="button" class="iron-btn" id="btn-rally">Toplanma</button>`
         : '';
 
     let upgradeSection = '';
     if (t.tier === 0) {
       upgradeSection = `
         <div class="pop-actions">
-          <button type="button" class="wax-cta" id="btn-upg" ${this.engine.gold >= nextCost ? '' : 'disabled'}>Yükselt Sv.2 (✦ ${nextCost})</button>
+          <button type="button" class="hex-cta" id="btn-upg" ${this.engine.gold >= nextCost ? '' : 'disabled'}>Yükselt Sv.2 (${nextCost})</button>
           ${rallyHtml}
           <button type="button" class="iron-btn" id="btn-sell">Sat (+${sellVal})</button>
         </div>
@@ -571,7 +877,7 @@ export class GameUI {
       const bB = t.def.branches.b;
       const can = this.engine.gold >= nextCost;
       upgradeSection = `
-        <div class="branch-title">Sv. 3 Uzmanlaşma Seç (✦ ${nextCost})</div>
+        <div class="branch-title">Sv. 3 Uzmanlaşma Seç (${nextCost})</div>
         <div class="branch-grid">
           <button type="button" class="branch-btn" data-branch="a" ${can ? '' : 'disabled'}>
             <strong>${bA.badge} ${bA.name}</strong>
@@ -592,7 +898,7 @@ export class GameUI {
     } else {
       upgradeSection = `
         <div class="pop-actions">
-          ${rallyHtml || `<button type="button" class="wax-cta" disabled>Maksimum Evrim</button>`}
+          ${rallyHtml || `<button type="button" class="hex-cta" disabled>Maksimum Evrim</button>`}
           <button type="button" class="iron-btn" id="btn-sell">Sat (+${sellVal})</button>
         </div>
       `;
@@ -616,13 +922,13 @@ export class GameUI {
       </div>
       ${runeHtml}
       <div class="upgrade-summary">
-        <img src="${iconUrl}" alt="${t.def.name}">
+        <img src="${getTowerIconUrl(t.typeId)}" alt="${t.def.name}">
         <div class="upgrade-stats">
           <div>Hasar: <strong>${stats.damage}</strong> · Menzil: <strong>${effRange}</strong></div>
           <div>Hız: <strong>${stats.rate.toFixed(2)}/sn</strong></div>
           <div>${stats.desc || t.def.desc}</div>
           <div class="tower-perf">
-            <span>Toplam Hasar: <strong>${Math.round(t.totalDamage)}</strong></span>
+            <span>Hasar: <strong>${Math.round(t.totalDamage)}</strong></span>
             <span>Leş: <strong>${t.kills}</strong></span>
           </div>
         </div>
@@ -642,17 +948,13 @@ export class GameUI {
     const upgBtn = this.els.popoverBody.querySelector('#btn-upg');
     if (upgBtn) {
       upgBtn.addEventListener('click', () => {
-        if (this.engine.upgradeTower(t.id)) {
-          this._renderPopoverContent(padId);
-        }
+        if (this.engine.upgradeTower(t.id)) this._renderPopoverContent(padId);
       });
     }
 
     this.els.popoverBody.querySelectorAll('[data-branch]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (this.engine.upgradeTower(t.id, btn.dataset.branch)) {
-          this._renderPopoverContent(padId);
-        }
+        if (this.engine.upgradeTower(t.id, btn.dataset.branch)) this._renderPopoverContent(padId);
       });
     });
 
@@ -682,7 +984,7 @@ export class GameUI {
     this.els.btnD20Accept.disabled = true;
     this.els.btnD20Reroll.disabled = true;
     const rCost = this.engine.getFateRerollCost();
-    this.els.btnD20Reroll.textContent = `🎲 Yeniden At (✦ ${rCost})`;
+    this.els.btnD20Reroll.textContent = `Yeniden At (${rCost})`;
     this.els.d20Modal.hidden = false;
 
     const targetAngles = window.getD20FaceAngles ? window.getD20FaceAngles(roll) : { rx: 0, ry: 0, rz: 0 };
@@ -743,7 +1045,7 @@ export class GameUI {
       )
       .join('');
 
-    this.els.btnMerchantReroll.textContent = `Yenile (✦ ${rerollCost})`;
+    this.els.btnMerchantReroll.textContent = `Yenile (${rerollCost})`;
     this.els.btnMerchantReroll.disabled = this.engine.gold < rerollCost;
     this.els.merchantModal.hidden = false;
 
@@ -757,7 +1059,7 @@ export class GameUI {
 
   showEndModal(won, stats) {
     this.closePopover();
-    this.els.endCrest.textContent = won ? '🏆' : '🛡';
+    this.els.endCrest.innerHTML = won ? ICONS.trophy : ICONS.shield;
     if (won && stats.starsEarned > 0) {
       this.els.endStars.hidden = false;
       this.els.endStars.textContent = `${'★'.repeat(stats.starsEarned)}${'☆'.repeat(3 - stats.starsEarned)}`;
@@ -792,12 +1094,11 @@ export class GameUI {
       const t = TOWERS[id];
       const bA = t.branches.a;
       const bB = t.branches.b;
-      const iconUrl = getTowerIconUrl(id, t, 0, null);
       return `
         <div class="codex-item">
-          <img src="${iconUrl}" alt="${t.name}">
+          <img src="${getTowerIconUrl(id)}" alt="${t.name}">
           <div>
-            <h4>${t.name} (✦ ${t.cost})</h4>
+            <h4>${t.name} (${t.cost} Altın)</h4>
             <p>${t.role} — ${t.desc}<br><strong>Sv.3:</strong> ${bA.badge} ${bA.name} / ${bB.badge} ${bB.name}</p>
           </div>
         </div>
@@ -815,25 +1116,12 @@ export class GameUI {
     `
     ).join('');
 
-    const runeItems = Object.values(RUNES)
-      .map(
-        (r) => `
-      <div class="codex-item">
-        <div>
-          <h4>${r.icon} ${r.name}</h4>
-          <p>${r.short}</p>
-        </div>
-      </div>
-    `
-      )
-      .join('');
-
     const bossItems = ['boss_alpha', 'boss_drake', 'boss_baron']
       .map((id) => {
         const b = ENEMIES[id];
         return `
           <div class="codex-item">
-            <div class="codex-emoji">${b.icon}</div>
+            <img src="${getEnemyIconUrl(id)}" alt="${b.name}">
             <div>
               <h4>${b.name}</h4>
               <p>${b.desc}</p>
@@ -845,6 +1133,18 @@ export class GameUI {
 
     this.els.codexContent.innerHTML = `
       <div>
+        <h3 class="codex-section-title">Şampiyon Kahraman</h3>
+        <div class="codex-grid">
+          <div class="codex-item">
+            <img src="${getHeroIconUrl()}" alt="${HERO_DEF.name}">
+            <div>
+              <h4>${HERO_DEF.name} — ${HERO_DEF.title}</h4>
+              <p>2 düşmanı bloklar, savaşarak seviye atlar. <strong>Q</strong> veya sağ tıkla taşı, <strong>E</strong> ile ${HERO_DEF.skill.name} kullan.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
         <h3 class="codex-section-title">Vadi Kuleleri &amp; Sv.3 Evrimleri</h3>
         <div class="codex-grid">${towerItems}</div>
       </div>
@@ -853,19 +1153,8 @@ export class GameUI {
         <div class="codex-grid">${comboItems}</div>
       </div>
       <div>
-        <h3 class="codex-section-title">Rünik Kule Yuvaları</h3>
-        <div class="codex-grid">${runeItems}</div>
-      </div>
-      <div>
         <h3 class="codex-section-title">Vadi Boss'ları</h3>
         <div class="codex-grid">${bossItems}</div>
-      </div>
-      <div>
-        <h3 class="codex-section-title">Kısayollar &amp; Rün Zarı</h3>
-        <p style="margin:0;color:var(--vellum);font-size:0.9rem;">
-          Her 3 dalgada bir <strong>Rün Zarı (D20)</strong> atılır (altınla yeniden atılabilir).
-          Kısayollar: <strong>1-4</strong> Sihirdar Büyüsü, <strong>Boşluk</strong> Duraklat, <strong>F</strong> Hız (1×/2×/3×).
-        </p>
       </div>
     `;
   }

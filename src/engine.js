@@ -1,10 +1,12 @@
 import {
+  WORLD,
   MAPS,
   RUNES,
   TOWERS,
   ENEMIES,
   JOKER_CARDS,
   RELICS,
+  HERO_DEF,
   getTowerStats,
   getWaveGroups,
   isFateWave,
@@ -99,7 +101,36 @@ export class GameEngine {
     this.craters = [];
     this.particles = [];
     this.rings = [];
+    this.coins = [];
     this.floatingTexts = [];
+    this.hudSyncAccum = 0;
+
+    const heroSpawn = samplePath(this.pathData, this.pathData.totalLen * 0.45);
+    this.hero = {
+      id: HERO_DEF.id,
+      name: HERO_DEF.name,
+      x: heroSpawn.x,
+      y: heroSpawn.y,
+      homePos: { x: heroSpawn.x, y: heroSpawn.y },
+      targetPos: null,
+      moving: false,
+      facingX: 1,
+      level: 1,
+      xp: 0,
+      hp: HERO_DEF.hp,
+      maxHp: HERO_DEF.hp,
+      damage: HERO_DEF.damage,
+      armor: HERO_DEF.armor,
+      alive: true,
+      respawnTimer: 0,
+      attackCooldown: 0,
+      attackAnim: 0,
+      skillCd: 0,
+      skillAnim: 0,
+      combatTimer: 0,
+      engagedIds: [],
+    };
+    this.heroCommandMode = false;
 
     this.spawnQueue = [];
     this.spawnTimer = 0;
@@ -118,6 +149,7 @@ export class GameEngine {
 
     this.selectedPadId = null;
     this.rallyingTowerId = null;
+    this.heroCommandMode = false;
     this.armedCardId = null;
     this.cardCooldowns = {};
     for (const c of JOKER_CARDS) this.cardCooldowns[c.id] = 0;
@@ -165,6 +197,218 @@ export class GameEngine {
     if (!tower || tower.tier >= 2) return null;
     const base = tower.def.upgrades[tower.tier];
     return this.hasRelic('obsidian_anvil') ? Math.round(base * 0.88) : base;
+  }
+
+  getPortalWaveCrestPos() {
+    const p = this.map.portal;
+    return { x: Math.min(WORLD.width - 70, p.x + 68), y: Math.max(46, p.y - 42) };
+  }
+
+  selectHero() {
+    if (this.phase !== 'playing' || !this.hero?.alive) return false;
+    this.heroCommandMode = !this.heroCommandMode;
+    this.armedCardId = null;
+    this.rallyingTowerId = null;
+    this.selectedPadId = null;
+    sfx.click();
+    this._emitHud();
+    return this.heroCommandMode;
+  }
+
+  cancelHeroCommand() {
+    if (!this.heroCommandMode) return;
+    this.heroCommandMode = false;
+    this._emitHud();
+  }
+
+  moveHeroTo(x, y) {
+    if (this.phase !== 'playing' || !this.hero?.alive) return false;
+    const clampedX = Math.max(42, Math.min(WORLD.width - 42, x));
+    const clampedY = Math.max(42, Math.min(WORLD.height - 42, y));
+
+    for (const eid of this.hero.engagedIds) {
+      const e = this.enemies.find((en) => en.id === eid);
+      if (e && e.blockedByGuardId === 'hero') e.blockedByGuardId = null;
+    }
+    this.hero.engagedIds = [];
+    this.hero.targetPos = { x: clampedX, y: clampedY };
+    this.hero.homePos = { x: clampedX, y: clampedY };
+    this.hero.moving = true;
+    this.heroCommandMode = false;
+    this.rings.push({ x: clampedX, y: clampedY, r: 4, maxR: 24, life: 0.35, maxLife: 0.35, color: '#0ac8b9' });
+    sfx.heroMove();
+    this._emitHud();
+    return true;
+  }
+
+  castHeroSkill() {
+    if (this.phase !== 'playing' || !this.hero?.alive) return false;
+    if (this.hero.skillCd > 0) {
+      this._toast(`Güneş Darbesi hazır değil (${Math.ceil(this.hero.skillCd)}s)`);
+      return false;
+    }
+    const h = this.hero;
+    const sk = HERO_DEF.skill;
+    // Dash slightly toward nearest enemy within 150px
+    let nearest = null;
+    let bestD = 150;
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      const d = Math.hypot(e.x - h.x, e.y - h.y);
+      if (d < bestD) {
+        bestD = d;
+        nearest = e;
+      }
+    }
+    if (nearest) {
+      h.facingX = nearest.x >= h.x ? 1 : -1;
+      h.x = h.x + (nearest.x - h.x) * 0.45;
+      h.y = h.y + (nearest.y - h.y) * 0.45;
+      h.homePos = { x: h.x, y: h.y };
+    }
+
+    h.skillCd = sk.cooldown;
+    h.skillAnim = 0.5;
+    h.attackAnim = 1.0;
+    this.addTrauma(0.42);
+    sfx.heroSkill();
+    this.rings.push({ x: h.x, y: h.y, r: 10, maxR: sk.radius, life: 0.45, maxLife: 0.45, color: '#f0d796' });
+    this._spawnParticles(h.x, h.y, '#ffe28a', 20, 145);
+
+    const dmg = sk.damage + (h.level - 1) * sk.dmgPerLevel;
+    let hits = 0;
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (Math.hypot(e.x - h.x, e.y - h.y) <= sk.radius + e.def.radius) {
+        e.freezeTimer = Math.max(e.freezeTimer, sk.stunDur);
+        this._damageEnemy(e, dmg, true, 'execute', false, null, false, 0);
+        hits += 1;
+      }
+    }
+    if (hits > 0) this._grantHeroXp(hits * 12);
+    this._addFloatingText(h.x, h.y - 36, 'GÜNEŞ DARBESİ!', '#f0d796');
+    this._emitHud();
+    return true;
+  }
+
+  _grantHeroXp(xp) {
+    const h = this.hero;
+    if (!h || h.level >= HERO_DEF.maxLevel) return;
+    h.xp += xp;
+    while (h.level < HERO_DEF.maxLevel) {
+      const needed = HERO_DEF.xpCurve[h.level];
+      if (h.xp < needed) break;
+      h.level += 1;
+      h.maxHp = HERO_DEF.hp + (h.level - 1) * HERO_DEF.hpPerLevel;
+      h.hp = h.maxHp;
+      h.damage = HERO_DEF.damage + (h.level - 1) * HERO_DEF.dmgPerLevel;
+      this.rings.push({ x: h.x, y: h.y, r: 8, maxR: 54, life: 0.55, maxLife: 0.55, color: '#f0d796' });
+      this._spawnParticles(h.x, h.y - 12, '#f0d796', 16, 100);
+      this._addFloatingText(h.x, h.y - 42, `SEVİYE ${h.level}!`, '#f0d796');
+      sfx.levelUp();
+    }
+  }
+
+  _updateHero(dt, realDt) {
+    const h = this.hero;
+    if (!h) return;
+    if (h.skillCd > 0) h.skillCd = Math.max(0, h.skillCd - dt);
+    if (h.attackAnim > 0) h.attackAnim = Math.max(0, h.attackAnim - realDt * 4.2);
+    if (h.skillAnim > 0) h.skillAnim = Math.max(0, h.skillAnim - realDt * 2.5);
+
+    if (!h.alive) {
+      h.respawnTimer -= dt;
+      if (h.respawnTimer <= 0) {
+        h.alive = true;
+        h.hp = h.maxHp;
+        h.x = h.homePos.x;
+        h.y = h.homePos.y;
+        this.rings.push({ x: h.x, y: h.y, r: 8, maxR: 38, life: 0.45, maxLife: 0.45, color: '#0ac8b9' });
+        this._addFloatingText(h.x, h.y - 32, 'Aurelia Hazır!', '#0ac8b9');
+      }
+      return;
+    }
+
+    if (h.attackCooldown > 0) h.attackCooldown -= dt;
+    if (h.combatTimer > 0) h.combatTimer = Math.max(0, h.combatTimer - dt);
+
+    // Move toward player-set targetPos
+    if (h.moving && h.targetPos) {
+      const dx = h.targetPos.x - h.x;
+      const dy = h.targetPos.y - h.y;
+      const dist = Math.hypot(dx, dy);
+      if (Math.abs(dx) > 1) h.facingX = dx >= 0 ? 1 : -1;
+      if (dist <= 4) {
+        h.x = h.targetPos.x;
+        h.y = h.targetPos.y;
+        h.moving = false;
+        h.targetPos = null;
+      } else {
+        const step = Math.min(dist, HERO_DEF.moveSpeed * dt);
+        h.x += (dx / dist) * step;
+        h.y += (dy / dist) * step;
+      }
+      return;
+    }
+
+    // Prune invalid engaged enemies
+    h.engagedIds = h.engagedIds.filter((id) => {
+      const e = this.enemies.find((en) => en.id === id && en.hp > 0);
+      if (!e || Math.hypot(e.x - h.x, e.y - h.y) > 74) {
+        if (e && e.blockedByGuardId === 'hero') e.blockedByGuardId = null;
+        return false;
+      }
+      return true;
+    });
+
+    // Block up to 2 nearby enemies
+    if (h.engagedIds.length < HERO_DEF.blockCount) {
+      for (const e of this.enemies) {
+        if (e.hp <= 0 || e.blockedByGuardId) continue;
+        if (Math.hypot(e.x - h.x, e.y - h.y) <= 56) {
+          h.engagedIds.push(e.id);
+          e.blockedByGuardId = 'hero';
+          if (h.engagedIds.length >= HERO_DEF.blockCount) break;
+        }
+      }
+    }
+
+    // Attack engaged (or nearby) enemy
+    const target = h.engagedIds.length > 0
+      ? this.enemies.find((en) => en.id === h.engagedIds[0] && en.hp > 0)
+      : this.enemies.find((en) => en.hp > 0 && Math.hypot(en.x - h.x, en.y - h.y) <= 58);
+
+    if (target) {
+      h.combatTimer = 3.0;
+      h.facingX = target.x >= h.x ? 1 : -1;
+      if (h.attackCooldown <= 0) {
+        h.attackCooldown = 1 / HERO_DEF.attackRate;
+        h.attackAnim = 1.0;
+        const crit = Math.random() < 0.18;
+        const dmg = crit ? h.damage * 1.75 : h.damage;
+        this._damageEnemy(target, dmg, false, 'normal', crit, null, false, 0.15);
+        this._grantHeroXp(6);
+        this._spawnParticles(target.x, target.y, '#5ef7ff', 4, 55);
+      }
+      if (h.engagedIds.length > 0) {
+        const enemyDps = (target.def.boss ? 44 : target.typeId === 'siege_cannon' ? 22 : 13) * (1 - h.armor);
+        h.hp -= enemyDps * dt;
+        if (h.hp <= 0) {
+          h.hp = 0;
+          h.alive = false;
+          h.respawnTimer = HERO_DEF.respawnTime;
+          for (const eid of h.engagedIds) {
+            const e = this.enemies.find((en) => en.id === eid);
+            if (e && e.blockedByGuardId === 'hero') e.blockedByGuardId = null;
+          }
+          h.engagedIds = [];
+          this._spawnParticles(h.x, h.y, '#0ac8b9', 12, 75);
+          this._toast('Aurelia düştü! Yeniden doğuyor...');
+        }
+      }
+    } else if (h.combatTimer <= 0 && h.hp < h.maxHp) {
+      h.hp = Math.min(h.maxHp, h.hp + HERO_DEF.regenRate * dt);
+    }
   }
 
   togglePause() {
@@ -804,6 +1048,7 @@ export class GameEngine {
     }
 
     this._updateGuards(dt);
+    this._updateHero(dt, realDt);
 
     // Update enemies
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -907,6 +1152,7 @@ export class GameEngine {
       t.aimAngle = Math.atan2(targets[0].y - t.y, targets[0].x - t.x);
       t.cooldown = 1 / (tierStats.rate * buffs.rateMult);
       t.recoil = 1;
+      sfx.shoot(t.typeId);
 
       if (t.typeId === 'shrine') {
         const tgt = targets[0];
@@ -1027,10 +1273,24 @@ export class GameEngine {
       ft.y -= 26 * realDt;
       if (ft.life <= 0) this.floatingTexts.splice(i, 1);
     }
+    for (let i = this.coins.length - 1; i >= 0; i--) {
+      const cn = this.coins[i];
+      cn.life -= realDt;
+      cn.vy += 260 * realDt;
+      cn.x += cn.vx * realDt;
+      cn.y += cn.vy * realDt;
+      if (cn.life <= 0) this.coins.splice(i, 1);
+    }
+
+    this.hudSyncAccum += realDt;
+    const hasBoss = this.enemies.some((e) => e.def.boss);
+    const heroNeedsSync = !this.hero.alive || this.hero.hp < this.hero.maxHp || this.hero.skillCd > 0;
+    const periodicSync = this.hudSyncAccum >= 0.1 && (hasBoss || heroNeedsSync || this.waveActive);
+    if (periodicSync) this.hudSyncAccum = 0;
 
     if (this.waveActive && this.spawnQueue.length === 0 && this.enemies.length === 0) {
       this._onWaveCompleted();
-    } else if (cdChanged) {
+    } else if (cdChanged || periodicSync) {
       this._emitHud();
     }
   }
@@ -1447,6 +1707,7 @@ export class GameEngine {
     if (kind === 'shatter') {
       this._addFloatingText(e.x, e.y - 22, `BUZ KIRIMI ${finalDmg}`, '#8ce3ff');
       this._spawnParticles(e.x, e.y, '#8ce3ff', 5, 60);
+      sfx.combo();
     } else if (kind === 'execute') {
       this._addFloatingText(e.x, e.y - 20, `İNFAZ ${finalDmg}`, '#f0c75e');
     } else if (isCrit) {
@@ -1482,6 +1743,20 @@ export class GameEngine {
 
     this._spawnParticles(e.x, e.y, e.def.color, e.def.boss ? 24 : 8, e.def.boss ? 130 : 75);
     this._addFloatingText(e.x, e.y - 12, `+${goldGain}`, '#f0c75e');
+    const coinCount = e.def.boss ? 5 : 2;
+    for (let c = 0; c < coinCount; c++) {
+      this.coins.push({
+        x: e.x + (Math.random() - 0.5) * 10,
+        y: e.y - 8,
+        vx: (Math.random() - 0.5) * 58,
+        vy: -75 - Math.random() * 45,
+        life: 0.55,
+        maxLife: 0.55,
+      });
+    }
+    if (this.hero?.alive && Math.hypot(e.x - this.hero.x, e.y - this.hero.y) <= 210) {
+      this._grantHeroXp(e.def.boss ? 90 : 12);
+    }
 
     // Rün Patlaması Combo: Arcane Mark + (Burn or Shred)
     if (e.arcaneMarkTimer > 0 && (e.burnTimer > 0 || e.shredTimer > 0)) {
@@ -1552,6 +1827,10 @@ export class GameEngine {
   }
 
   _emitHud() {
+    const h = this.hero;
+    const nextXp = h && h.level < HERO_DEF.maxLevel ? HERO_DEF.xpCurve[h.level] : null;
+    const prevXp = h ? HERO_DEF.xpCurve[h.level - 1] || 0 : 0;
+    const boss = this.enemies.find((e) => e.def.boss) || null;
     this.cb.onHudChange?.({
       lives: this.lives,
       gold: this.gold,
@@ -1563,6 +1842,31 @@ export class GameEngine {
       activeFate: this.activeFate,
       relics: this.relics,
       cooldowns: this.cardCooldowns,
+      hero: h
+        ? {
+            name: h.name,
+            level: h.level,
+            hp: Math.ceil(h.hp),
+            maxHp: h.maxHp,
+            xp: h.xp - prevXp,
+            xpNeeded: nextXp ? nextXp - prevXp : 1,
+            maxLevel: h.level >= HERO_DEF.maxLevel,
+            alive: h.alive,
+            respawnTimer: h.respawnTimer,
+            skillCd: h.skillCd,
+            skillMaxCd: HERO_DEF.skill.cooldown,
+            commandMode: this.heroCommandMode,
+          }
+        : null,
+      activeBoss: boss
+        ? {
+            typeId: boss.typeId,
+            name: boss.def.name,
+            desc: boss.def.desc || '',
+            hp: Math.max(0, Math.ceil(boss.hp)),
+            maxHp: boss.maxHp,
+          }
+        : null,
     });
   }
 
